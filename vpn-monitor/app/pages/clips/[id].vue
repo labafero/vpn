@@ -424,7 +424,7 @@ onMounted(() => {
                   detection.source === 'openai'
                     ? 'OpenAI'
                     : detection.source === 'local_whisper'
-                      ? 'Whisper local'
+                      ? 'Whisper local · horário estimado'
                       : 'Legendas Twitch'
                 }}
               </UBadge>

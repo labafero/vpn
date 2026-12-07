@@ -11,7 +11,8 @@ recorre à transcrição OpenAI quando o VOD ou as captions não estão disponí
 Se as captions estão disponíveis e não contêm gatilhos, não há chamada OpenAI.
 O texto de captions e transcrição existe apenas durante o processamento e não é
 persistido.
-Um agente opcional para Windows pode transcrever loopback de áudio localmente
+Um agente opcional para Windows pode capturar o loopback do jogo e, se desejado,
+uma entrada separada de microfone, misturando as fontes localmente e transcrevendo
 com Whisper. Quando encontra uma frase configurada, envia ao Sentry somente a
 frase/versionamento e timestamps aproximados; o Sentry cria o clip Twitch e
 persiste a detecção com origem `local_whisper`, sem enfileirar transcrição OpenAI
