@@ -420,7 +420,13 @@ onMounted(() => {
                 color="neutral"
                 variant="outline"
               >
-                {{ detection.source === 'openai' ? 'OpenAI' : 'Legendas Twitch' }}
+                {{
+                  detection.source === 'openai'
+                    ? 'OpenAI'
+                    : detection.source === 'local_whisper'
+                      ? 'Whisper local'
+                      : 'Legendas Twitch'
+                }}
               </UBadge>
               <span class="text-xs text-muted">Versão {{ detection.phraseVersion }}</span>
               <div

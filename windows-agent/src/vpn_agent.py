@@ -58,6 +58,7 @@ def main() -> int:
     if bool(args.channel_id) != bool(args.sentry_url) or (args.channel_id and not access_token):
         parser.error("para criar clips configure --channel-id, --sentry-url e VPN_ACCESS_TOKEN")
     phrases = args.phrase
+    phrase_records = []
     if args.channel_id:
         request = urllib.request.Request(
             f"{args.sentry_url.rstrip('/')}/api/v1/channels/{args.channel_id}/trigger-phrases",
@@ -68,7 +69,16 @@ def main() -> int:
                 configured = json.loads(response.read())
             if not isinstance(configured, list):
                 raise ValueError("Resposta inválida de frases-gatilho")
-            phrases = [row["text"] for row in configured if isinstance(row, dict) and isinstance(row.get("text"), str)]
+            phrase_records = [
+                row
+                for row in configured
+                if isinstance(row, dict)
+                and isinstance(row.get("id"), str)
+                and isinstance(row.get("version"), int)
+                and isinstance(row.get("text"), str)
+                and row.get("enabled") is True
+            ]
+            phrases = [row["text"] for row in phrase_records]
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as error:
             print(f"Não foi possível carregar frases-gatilho do Sentry: {error}", file=sys.stderr)
             return 2
@@ -113,16 +123,28 @@ def main() -> int:
                         detection = {
                             "type": "trigger",
                             "phrases": matches,
-                            "text": text,
                             "capturedAt": datetime.now(timezone.utc).isoformat(),
                             "localOffsetSeconds": round(time.monotonic() - started),
                             "segmentStartSeconds": segment.start,
                             "segmentEndSeconds": segment.end,
                         }
                         if args.channel_id:
+                            matched_records = [row for row in phrase_records if row["text"] in matches]
+                            request_body = json.dumps({
+                                "segmentDurationSeconds": args.segment_seconds,
+                                "detections": [
+                                    {
+                                        "phraseId": row["id"],
+                                        "phraseVersion": row["version"],
+                                        "segmentStartSeconds": segment.start,
+                                        "segmentEndSeconds": segment.end,
+                                    }
+                                    for row in matched_records
+                                ],
+                            }).encode("utf-8")
                             request = urllib.request.Request(
                                 f"{args.sentry_url.rstrip('/')}/api/v1/channels/{args.channel_id}/clips/trigger",
-                                data=b"{}",
+                                data=request_body,
                                 headers={
                                     "Authorization": f"Bearer {access_token}",
                                     "Content-Type": "application/json",

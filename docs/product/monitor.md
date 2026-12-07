@@ -30,6 +30,9 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
 - Configurar frases-gatilho por canal, ativar/desativar e editar regras. A página
   de detalhe do clip apresenta metadados, origem e timestamps das evidências;
   cada detecção preserva a versão da frase usada.
+- O agente Windows opcional captura loopback do dispositivo de saída, transcreve
+  localmente e solicita clips Twitch para frases configuradas. A detecção mostra
+  origem `Whisper local`; áudio e transcrição integral não são enviados à VPN.
 - Consolidar `/clips` nas abas Clipes, Gatilhos, Chave OpenAI e Captura agendada
   e histórico. A lista permite filtrar por estado e modo de captura e buscar por
   título no conjunto completo paginado; `/clips/gatilhos` redireciona para a aba

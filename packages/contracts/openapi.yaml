@@ -505,6 +505,43 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ApiError' }
+  /channels/{id}/clips/trigger:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: createLocalWhisperClipEvidence
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocalClipTriggerRequest' }
+      responses:
+        '200':
+          description: Clip Twitch criado e detecções locais persistidas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipSubmission' }
+        '400':
+          description: Payload inválido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '403':
+          description: Consentimento, frase, conexão ou escopo inválido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '409':
+          description: Frase alterada durante a detecção
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '503':
+          description: Twitch indisponível ou clip ainda não disponível
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
   /channels/{id}/clips/{submissionId}:
     get:
       security: [{ bearerAuth: [] }]
@@ -995,6 +1032,25 @@ components:
       required: [url]
       properties:
         url: { type: string, format: uri, maxLength: 2048 }
+    LocalClipTriggerRequest:
+      type: object
+      additionalProperties: false
+      required: [segmentDurationSeconds, detections]
+      properties:
+        segmentDurationSeconds: { type: number, minimum: 2, maximum: 30 }
+        detections:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [phraseId, phraseVersion, segmentStartSeconds, segmentEndSeconds]
+            properties:
+              phraseId: { type: string, format: uuid }
+              phraseVersion: { type: integer, minimum: 1 }
+              segmentStartSeconds: { type: number, minimum: 0 }
+              segmentEndSeconds: { type: number, minimum: 0 }
     ClipSubmission:
       type: object
       additionalProperties: false
@@ -1027,7 +1083,7 @@ components:
         phraseId: { type: string }
         phraseVersion: { type: integer, minimum: 1 }
         phrase: { type: string, maxLength: 200 }
-        source: { type: string, enum: [captions, openai] }
+        source: { type: string, enum: [captions, openai, local_whisper] }
         startMs: { type: integer, minimum: 0 }
         endMs: { type: integer, minimum: 0 }
     ClipSubmissionRecord:
