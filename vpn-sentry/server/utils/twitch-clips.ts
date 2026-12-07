@@ -77,6 +77,7 @@ export function createTwitchClipsGateway(
         signal: AbortSignal.timeout(10000),
         redirect: 'error'
       })
+      if (response.status === 404) throw new FoundationError(404)
       if (response.status === 401 || response.status === 403) throw new FoundationError(403)
       if (!response.ok) throw new FoundationError(503)
       const body = await response.json()
@@ -88,6 +89,37 @@ export function createTwitchClipsGateway(
     }
   }
   return {
+    async createLiveClip(access: ClipAccess): Promise<string> {
+      if (!access.credential || !config.clientId || !access.scopes.includes('channel:manage:clips'))
+        throw new FoundationError(403)
+      const token = decryptTokens(
+        access.credential,
+        config.encryptionKey,
+        config.keyVersion
+      ).accessToken
+      try {
+        const response = await fetcher(
+          `https://api.twitch.tv/helix/clips?broadcaster_id=${encodeURIComponent(access.broadcasterId)}`,
+          {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}`, 'Client-Id': config.clientId },
+            signal: AbortSignal.timeout(10000),
+            redirect: 'error'
+          }
+        )
+        if (response.status === 401 || response.status === 403) throw new FoundationError(403)
+        if (!response.ok) throw new FoundationError(503)
+        const body = await response.json()
+        if (!body || typeof body !== 'object' || !Array.isArray(body.data) || !body.data[0])
+          throw new FoundationError(503)
+        const id = (body.data[0] as { id?: unknown }).id
+        if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id))
+          throw new FoundationError(503)
+        return id
+      } catch (error) {
+        throw error instanceof FoundationError ? error : new FoundationError(503)
+      }
+    },
     async getById(id: string, access: ClipAccess): Promise<ClipMetadata> {
       const body = await request(`clips?id=${encodeURIComponent(id)}`, access)
       if (body.data.length === 0) throw new FoundationError(404)

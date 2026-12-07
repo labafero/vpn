@@ -7,6 +7,7 @@ let saved: Map<string, { id: string; state: string }>
 let service: ReturnType<typeof createClipIngestionService>
 let provider: string
 let revokeDuringFetch: boolean
+let localEvidence: unknown
 beforeEach(() => {
   access = {
     consentRevision: 'revision',
@@ -33,6 +34,7 @@ beforeEach(() => {
   saved = new Map()
   provider = '123'
   revokeDuringFetch = false
+  localEvidence = null
   const repo: ClipRepository = {
     existing: async (_owner, _channel, id) => {
       const row = saved.get(id)
@@ -64,23 +66,32 @@ beforeEach(() => {
       saved.set(metadata.id, result)
       return { ...result, duplicate: false }
     },
+    insertLocalEvidence: async (_owner, _channel, metadata, detections) => {
+      if (!access.consent.manualEnabled) throw Object.assign(new Error(), { statusCode: 403 })
+      localEvidence = { metadata, detections }
+      return { id: 'local-submission', state: 'completed', duplicate: false }
+    },
     list: async () => ({ items: [] })
   }
-  service = createClipIngestionService(repo, async (id) => {
-    if (revokeDuringFetch) access.consent.manualEnabled = false
-    return {
-      id,
-      broadcasterId: provider,
-      creatorId: 'creator',
-      title: 'Title',
-      videoId: '',
-      vodOffset: null,
-      createdAt: '2026-10-18T00:00:00Z',
-      duration: 12,
-      language: 'pt',
-      viewCount: 1
-    }
-  })
+  service = createClipIngestionService(
+    repo,
+    async (id) => {
+      if (revokeDuringFetch) access.consent.manualEnabled = false
+      return {
+        id,
+        broadcasterId: provider,
+        creatorId: 'creator',
+        title: 'Title',
+        videoId: '',
+        vodOffset: null,
+        createdAt: '2026-10-18T00:00:00Z',
+        duration: 12,
+        language: 'pt',
+        viewCount: 1
+      }
+    },
+    async () => 'LiveClip'
+  )
 })
 test.each([
   'https://clips.twitch.tv/Valid-Id_123?foo=1#fragment',
@@ -164,4 +175,52 @@ test('duplicate URL is available even when the source clip has disappeared', asy
 
 test('clip history is available independently of clip intake', async () => {
   await expect(service.list('owner', 'channel')).resolves.toEqual({ items: [] })
+})
+
+test('local trigger creates a Twitch clip and persists local evidence without transcription', async () => {
+  const result = await service.createFromLive('owner', 'channel', {
+    segmentDurationSeconds: 8,
+    detections: [
+      {
+        phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
+        phraseVersion: 2,
+        segmentStartSeconds: 3,
+        segmentEndSeconds: 5
+      }
+    ]
+  })
+  expect(result).toEqual({ id: 'local-submission', state: 'completed', duplicate: false })
+  expect(localEvidence).toMatchObject({
+    metadata: { id: 'LiveClip', broadcasterId: '123' },
+    detections: [
+      {
+        phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
+        phraseVersion: 2,
+        startMs: 2000,
+        endMs: 4000
+      }
+    ]
+  })
+})
+
+test('local trigger validates consent and phrase timing before clip creation', async () => {
+  await expect(
+    service.createFromLive('owner', 'channel', { detections: [] })
+  ).rejects.toMatchObject({
+    statusCode: 400
+  })
+  access.consent.manualEnabled = false
+  await expect(
+    service.createFromLive('owner', 'channel', {
+      segmentDurationSeconds: 8,
+      detections: [
+        {
+          phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
+          phraseVersion: 2,
+          segmentStartSeconds: 1,
+          segmentEndSeconds: 2
+        }
+      ]
+    })
+  ).rejects.toMatchObject({ statusCode: 403 })
 })

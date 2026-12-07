@@ -33,7 +33,7 @@ export type ClipDetectionRecord = {
   phraseId: string
   phraseVersion: number
   phrase: string
-  source: 'captions' | 'openai'
+  source: 'captions' | 'openai' | 'local_whisper'
   startMs: number
   endMs: number
 }
@@ -81,6 +81,12 @@ export type ClipRepository = {
     channel: string,
     metadata: ClipMetadata,
     previous: ClipAccess
+  ) => Promise<{ id: string; state: string; duplicate: boolean }>
+  insertLocalEvidence: (
+    owner: string,
+    channel: string,
+    metadata: ClipMetadata,
+    detections: Array<{ phraseId: string; phraseVersion: number; startMs: number; endMs: number }>
   ) => Promise<{ id: string; state: string; duplicate: boolean }>
   list: (
     owner: string,
@@ -368,6 +374,42 @@ export function createClipRepository(sql: postgres.Sql): ClipRepository {
           await tx`SELECT id,state FROM private.clip_submissions WHERE channel_id=${channel} AND twitch_clip_id=${clip.id}`
         if (!existing[0]) throw new FoundationError(503)
         return { id: existing[0].id, state: existing[0].state, duplicate: true }
+      }),
+    insertLocalEvidence: (owner, channel, clip, detections) =>
+      authorized(owner, async (tx) => {
+        const access = await read(tx, owner, channel)
+        requireClipAccess(access)
+        if (clip.broadcasterId !== access.broadcasterId) throw new FoundationError(403)
+        const existing = await tx`SELECT id,state FROM private.clip_submissions
+          WHERE channel_id=${channel} AND twitch_clip_id=${clip.id}`
+        if (existing[0]) return { id: existing[0].id, state: existing[0].state, duplicate: true }
+        const phrases = await tx`SELECT id,text,version FROM private.clip_trigger_phrases
+          WHERE channel_id=${channel} AND enabled=true
+            AND id::text=ANY(${detections.map((item) => item.phraseId)})`
+        if (phrases.length !== new Set(detections.map((item) => item.phraseId)).size)
+          throw new FoundationError(403)
+        const byId = new Map(phrases.map((phrase) => [phrase.id, phrase]))
+        if (detections.some((item) => byId.get(item.phraseId)?.version !== item.phraseVersion))
+          throw new FoundationError(409)
+        const inserted = await tx`INSERT INTO private.clip_submissions(
+          channel_id,twitch_clip_id,canonical_url,broadcaster_id,creator_id,title,video_id,
+          vod_offset,created_at,duration_seconds,language,view_count,capture_mode,state,finished_at
+        ) VALUES (
+          ${channel},${clip.id},${'https://clips.twitch.tv/' + clip.id},${clip.broadcasterId},
+          ${clip.creatorId},${clip.title},${clip.videoId},${clip.vodOffset},${clip.createdAt},
+          ${clip.duration},${clip.language},${clip.viewCount},'manual','completed',now()
+        ) ON CONFLICT(channel_id,twitch_clip_id) DO NOTHING RETURNING id,state`
+        if (!inserted[0]) throw new FoundationError(409)
+        for (const detection of detections) {
+          const phrase = byId.get(detection.phraseId)!
+          await tx`INSERT INTO private.clip_detections(
+            submission_id,phrase_id,phrase_version,phrase_text,source,start_ms,end_ms
+          ) VALUES (
+            ${inserted[0].id},${phrase.id},${phrase.version},${phrase.text},'local_whisper',
+            ${detection.startMs},${detection.endMs}
+          ) ON CONFLICT DO NOTHING`
+        }
+        return { id: inserted[0].id, state: inserted[0].state, duplicate: false }
       }),
     insertDiscovered: (owner, channel, clip, previous) =>
       authorized(owner, async (tx) => {

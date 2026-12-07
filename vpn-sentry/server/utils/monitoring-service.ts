@@ -30,7 +30,7 @@ export type SharedEvidenceClip = {
     phraseId: string
     phraseVersion: number
     phrase: string
-    source: 'captions' | 'openai'
+    source: 'captions' | 'openai' | 'local_whisper'
     startMs: number
     endMs: number
   }>

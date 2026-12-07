@@ -53,7 +53,8 @@ function strictBody(body: unknown, keys: string[]): asserts body is Record<strin
 }
 export function createClipIngestionService(
   repository: ClipRepository,
-  fetchClip: (id: string, access: ClipAccess) => Promise<ClipMetadata>
+  fetchClip: (id: string, access: ClipAccess) => Promise<ClipMetadata>,
+  createLiveClip?: (access: ClipAccess) => Promise<string>
 ) {
   const clipStates = [
     'pending_metadata',
@@ -202,6 +203,93 @@ export function createClipIngestionService(
       if (metadata.id !== clip.id || metadata.broadcasterId !== access.broadcasterId)
         throw new FoundationError(403)
       return repository.insert(owner, channel, metadata, access)
+    },
+    async createFromLive(owner: string, channel: string, body: unknown) {
+      if (!createLiveClip) throw new FoundationError(503)
+      strictBody(body, ['detections', 'segmentDurationSeconds'])
+      if (
+        !Array.isArray(body.detections) ||
+        body.detections.length < 1 ||
+        body.detections.length > 10 ||
+        typeof body.segmentDurationSeconds !== 'number' ||
+        !Number.isFinite(body.segmentDurationSeconds) ||
+        body.segmentDurationSeconds < 2 ||
+        body.segmentDurationSeconds > 30
+      )
+        throw new FoundationError(400)
+      const segmentDurationSeconds = body.segmentDurationSeconds as number
+      const detections = body.detections.map((item) => {
+        if (
+          !item ||
+          typeof item !== 'object' ||
+          Array.isArray(item) ||
+          Object.keys(item).some(
+            (key) =>
+              !['phraseId', 'phraseVersion', 'segmentStartSeconds', 'segmentEndSeconds'].includes(
+                key
+              )
+          ) ||
+          typeof item.phraseId !== 'string' ||
+          !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(item.phraseId) ||
+          !Number.isSafeInteger(item.phraseVersion) ||
+          (item.phraseVersion as number) < 1 ||
+          typeof item.segmentStartSeconds !== 'number' ||
+          typeof item.segmentEndSeconds !== 'number' ||
+          !Number.isFinite(item.segmentStartSeconds) ||
+          !Number.isFinite(item.segmentEndSeconds) ||
+          item.segmentStartSeconds < 0 ||
+          item.segmentEndSeconds < item.segmentStartSeconds ||
+          item.segmentEndSeconds > segmentDurationSeconds
+        )
+          throw new FoundationError(400)
+        return {
+          phraseId: item.phraseId,
+          phraseVersion: item.phraseVersion as number,
+          segmentStartSeconds: item.segmentStartSeconds,
+          segmentEndSeconds: item.segmentEndSeconds
+        }
+      })
+      const access = await repository.read(owner, channel)
+      requireClipAccess(access)
+      const clipId = await createLiveClip(access)
+      const deadline = Date.now() + 15000
+      while (true) {
+        try {
+          const metadata = await fetchClip(clipId, access)
+          if (metadata.broadcasterId !== access.broadcasterId) throw new FoundationError(403)
+          const publishedAfterCallMs = 5000
+          const mapped = detections.map((detection) => {
+            const clipEndMs = Math.max(0, metadata.duration * 1000 - publishedAfterCallMs)
+            const ageAtRequestMs =
+              segmentDurationSeconds * 1000 - detection.segmentEndSeconds * 1000
+            const endMs = Math.max(0, Math.min(clipEndMs, clipEndMs - ageAtRequestMs))
+            const startMs = Math.max(
+              0,
+              Math.min(
+                endMs,
+                clipEndMs -
+                  ageAtRequestMs -
+                  (detection.segmentEndSeconds - detection.segmentStartSeconds) * 1000
+              )
+            )
+            return {
+              phraseId: detection.phraseId,
+              phraseVersion: detection.phraseVersion,
+              startMs: Math.round(startMs),
+              endMs: Math.round(endMs)
+            }
+          })
+          return repository.insertLocalEvidence(owner, channel, metadata, mapped)
+        } catch (error) {
+          if (
+            !(error instanceof FoundationError) ||
+            error.statusCode !== 404 ||
+            Date.now() >= deadline
+          )
+            throw error
+          await new Promise((resolve) => setTimeout(resolve, 1000))
+        }
+      }
     }
   }
 }

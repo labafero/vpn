@@ -18,6 +18,11 @@ e permissões diferentes.
 - Nunca usar `user_metadata` para promover ou autorizar usuários.
 - Consentimentos são versionados e separados por finalidade. Revogação bloqueia
   imediatamente operações posteriores e cancela trabalho pendente aplicável.
+- A captura local pelo agente Windows é iniciada pelo dono após confirmação
+  explícita no próprio agente. Áudio e transcrição ficam na máquina; envio de
+  detecção ao Sentry revalida consentimento de clips, conexão e escopo Twitch.
+  O Sentry persiste somente frase/versionamento, timestamp aproximado e metadados
+  do clip Twitch.
 - Para clips, autorização manual, captura futura e consulta histórica são escopos
   separados. `clip-scheduled-v2` autoriza captura a partir do consentimento;
   `clip-history-v1` autoriza consultar da criação do canal Twitch até o horário

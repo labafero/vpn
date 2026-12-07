@@ -19,8 +19,10 @@ export function getClipIngestionService() {
     encryptionKey: process.env.NUXT_TOKEN_ENCRYPTION_KEY || '',
     keyVersion: process.env.NUXT_TOKEN_KEY_VERSION || ''
   })
-  return createClipIngestionService(getClipRepository(), (id, access) =>
-    gateway.getById(id, access)
+  return createClipIngestionService(
+    getClipRepository(),
+    (id, access) => gateway.getById(id, access),
+    (access) => gateway.createLiveClip(access)
   )
 }
 

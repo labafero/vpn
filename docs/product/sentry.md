@@ -11,6 +11,12 @@ recorre à transcrição OpenAI quando o VOD ou as captions não estão disponí
 Se as captions estão disponíveis e não contêm gatilhos, não há chamada OpenAI.
 O texto de captions e transcrição existe apenas durante o processamento e não é
 persistido.
+Um agente opcional para Windows pode capturar o loopback do jogo e, se desejado,
+uma entrada separada de microfone, misturando as fontes localmente e transcrevendo
+com Whisper. Quando encontra uma frase configurada, envia ao Sentry somente a
+frase/versionamento e timestamps aproximados; o Sentry cria o clip Twitch e
+persiste a detecção com origem `local_whisper`, sem enfileirar transcrição OpenAI
+para esse clip.
 
 ## Usuários e necessidades
 
@@ -24,7 +30,7 @@ persistido.
 
 - API autenticada para identidade, conexão Twitch, sessões, convites,
   consentimento, descoberta agendada de clips, configuração de frases e
-  submissão manual.
+  submissão manual ou criação iniciada pelo agente Windows.
 - Acesso a dados privados por papéis mínimos; browser nunca recebe tokens de
   provedor nem acesso direto às tabelas privadas.
 - Fila durável para processamento e consumidor Node.js com idempotência,
@@ -45,6 +51,10 @@ persistido.
   imediata de análise.
 - Persistir estado e resultados mínimos: fonte do texto, versão das frases,
   IDs das regras, timestamps e evidência necessária à revisão.
+- A criação solicitada pelo agente exige conexão Twitch, escopo `channel:manage:clips`,
+  consentimento vigente de processamento de clips e frases habilitadas com a
+  mesma versão enviada pelo agente. Só persistir metadados do clip e detecções;
+  áudio e transcrição permanecem na máquina Windows.
 
 ## Histórias e critérios de aceite
 

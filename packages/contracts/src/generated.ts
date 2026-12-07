@@ -179,6 +179,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/channels/{id}/clips/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createLocalWhisperClipEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/channels/{id}/clips/{submissionId}": {
         parameters: {
             query?: never;
@@ -491,6 +507,16 @@ export interface components {
             /** Format: uri */
             url: string;
         };
+        LocalClipTriggerRequest: {
+            segmentDurationSeconds: number;
+            detections: {
+                /** Format: uuid */
+                phraseId: string;
+                phraseVersion: number;
+                segmentStartSeconds: number;
+                segmentEndSeconds: number;
+            }[];
+        };
         ClipSubmission: {
             /** Format: uuid */
             id: string;
@@ -503,7 +529,7 @@ export interface components {
             phraseVersion: number;
             phrase: string;
             /** @enum {string} */
-            source: "captions" | "openai";
+            source: "captions" | "openai" | "local_whisper";
             startMs: number;
             endMs: number;
         };
@@ -1369,6 +1395,68 @@ export interface operations {
                 };
             };
             /** @description Solicitação não concluída */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createLocalWhisperClipEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocalClipTriggerRequest"];
+            };
+        };
+        responses: {
+            /** @description Clip Twitch criado e detecções locais persistidas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipSubmission"];
+                };
+            };
+            /** @description Payload inválido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Consentimento, frase, conexão ou escopo inválido */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Frase alterada durante a detecção */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Twitch indisponível ou clip ainda não disponível */
             503: {
                 headers: {
                     [name: string]: unknown;

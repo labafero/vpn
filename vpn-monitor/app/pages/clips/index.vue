@@ -661,7 +661,13 @@ async function removeOpenAiKey() {
                       color="neutral"
                       variant="outline"
                     >
-                      {{ detection.source === 'openai' ? 'OpenAI' : 'Captions Twitch' }}
+                      {{
+                        detection.source === 'openai'
+                          ? 'OpenAI'
+                          : detection.source === 'local_whisper'
+                            ? 'Whisper local · horário estimado'
+                            : 'Captions Twitch'
+                      }}
                     </UBadge>
                   </li>
                 </ul>

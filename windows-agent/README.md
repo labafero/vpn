@@ -1,0 +1,53 @@
+# Agente local de transcrição VPN (protótipo Windows)
+
+Este agente captura o áudio de saída do Windows por loopback, transcreve em
+partes localmente com faster-whisper e identifica frases-gatilho localmente.
+Áudio e texto reconhecido não são enviados à VPN.
+
+## Requisitos
+
+- Windows 11, Python 3.11+
+- Dispositivo de saída de áudio ativo em modo compartilhado
+- Modelo Whisper baixado uma vez pelo faster-whisper
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -e .
+python -m vpn_agent
+```
+
+O aplicativo abre uma tela local para escolher a saída de áudio do jogo, o
+microfone e o modelo Whisper. O botão de conexão abre o Monitor autenticado no
+navegador; lá você escolhe o canal e autoriza o pareamento. Não é necessário
+copiar token, UUID de canal ou URL do Sentry no PowerShell. Os tokens da sessão
+VPN ficam apenas na memória do agente enquanto ele está aberto.
+
+O áudio da saída e do microfone é capturado em paralelo e misturado localmente.
+Se o áudio do microfone já estiver dentro de uma saída virtual do Voicemeeter,
+selecione essa saída e desative a segunda fonte conforme a tela permitir. Áudio
+e transcrição integral não são enviados à VPN. Clips só são criados com
+consentimento ativo e conexão Twitch autorizada.
+
+Para diagnóstico, `python -m vpn_agent --list-devices` lista saídas loopback e
+entradas de microfone separadamente.
+
+## O que dá para testar com a PR aberta
+
+O teste local de áudio e Whisper pode ser feito sem conectar à VPN. Depois da
+instalação, liste os dispositivos e rode uma frase de teste:
+
+```powershell
+python -m vpn_agent --list-devices
+python -m vpn_agent --device "NOME DA SAÍDA" --phrase "QAP central"
+```
+
+Esse modo confirma a captura e o reconhecimento local, mas não cria clips. Para
+testar login, pareamento, criação de clip na Twitch e evidência no Monitor, a
+rota nova do Monitor e a API nova do Sentry precisam estar publicadas junto com
+a migration do banco. O repositório cancela automaticamente previews Vercel de
+PR; clonar esta branch, por si só, não publica esses componentes. Quando a tela
+de pareamento estiver disponível, o navegador poderá solicitar permissão para
+conectar ao agente local em `127.0.0.1`; permita esse acesso para concluir o
+pareamento.
