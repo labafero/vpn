@@ -53,7 +53,8 @@ function strictBody(body: unknown, keys: string[]): asserts body is Record<strin
 }
 export function createClipIngestionService(
   repository: ClipRepository,
-  fetchClip: (id: string, access: ClipAccess) => Promise<ClipMetadata>
+  fetchClip: (id: string, access: ClipAccess) => Promise<ClipMetadata>,
+  createLiveClip?: (access: ClipAccess) => Promise<string>
 ) {
   const clipStates = [
     'pending_metadata',
@@ -202,6 +203,28 @@ export function createClipIngestionService(
       if (metadata.id !== clip.id || metadata.broadcasterId !== access.broadcasterId)
         throw new FoundationError(403)
       return repository.insert(owner, channel, metadata, access)
+    },
+    async createFromLive(owner: string, channel: string) {
+      if (!createLiveClip) throw new FoundationError(503)
+      const access = await repository.read(owner, channel)
+      requireClipAccess(access)
+      const clipId = await createLiveClip(access)
+      const deadline = Date.now() + 15000
+      while (true) {
+        try {
+          const metadata = await fetchClip(clipId, access)
+          if (metadata.broadcasterId !== access.broadcasterId) throw new FoundationError(403)
+          return repository.insert(owner, channel, metadata, access)
+        } catch (error) {
+          if (
+            !(error instanceof FoundationError) ||
+            error.statusCode !== 404 ||
+            Date.now() >= deadline
+          )
+            throw error
+          await new Promise((resolve) => setTimeout(resolve, 1000))
+        }
+      }
     }
   }
 }

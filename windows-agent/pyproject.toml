@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vpn-windows-agent"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "faster-whisper==1.2.1",
+  "soundcard==0.4.4",
+  "numpy==2.2.6",
+]
+
+[project.scripts]
+vpn-agent = "vpn_agent:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["vpn_agent"]
