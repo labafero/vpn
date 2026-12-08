@@ -14,6 +14,8 @@
     "format:check": "prettier --check \"**/*.{vue,ts,js,mjs,cjs,json,css,yml,yaml}\"",
     "typecheck": "pnpm --recursive --if-present typecheck",
     "build": "pnpm --workspace-concurrency=1 --recursive --if-present build",
+    "build:agent-windows": "bash windows-agent/build.sh",
+    "run:agent-windows": "bash windows-agent/build.sh --run",
     "contracts:check": "node packages/contracts/scripts/check-openapi.mjs",
     "contracts:generate": "node packages/contracts/scripts/generate-types.mjs",
     "test:foundation": "vitest run"

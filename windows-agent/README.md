@@ -10,6 +10,27 @@ partes localmente com faster-whisper e identifica frases-gatilho localmente.
 - Dispositivo de saída de áudio ativo em modo compartilhado
 - Modelo Whisper baixado uma vez pelo faster-whisper
 
+## Build e execução pelo WSL
+
+Na raiz do monorepo, com pnpm e [uv](https://docs.astral.sh/uv/getting-started/installation/)
+disponíveis no Linux:
+
+```bash
+pnpm build:agent-windows
+pnpm run:agent-windows
+```
+
+O primeiro comando gera o `.whl` em `windows-agent/dist/`. O uv usa Python 3.12
+e pode baixá-lo automaticamente.
+
+O segundo gera o pacote, copia para `%LOCALAPPDATA%\vpn-agent`, instala com
+o Python do Windows e abre a interface. Ele requer WSL com acesso ao
+PowerShell e usa ou cria o ambiente `%LOCALAPPDATA%\vpn-agent\.venv`.
+Para criar esse ambiente, instale o Python 3.11 no Windows com o launcher
+`py.exe`. Feche a janela do agente antes de rodar uma nova versão.
+
+## Instalação a partir do código-fonte no Windows
+
 ```powershell
 py -3.11 -m venv .venv
 .venv\Scripts\Activate.ps1
