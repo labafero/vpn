@@ -98,3 +98,12 @@ credenciais locais, mas não revoga Twitch; esse caminho não atende o procedime
 Os 30 dias são teto, não obrigação de reter: cascade imediato após revogação é
 permitido. Publicação editorial não prolonga automaticamente retenção de
 evidências.
+
+### Fontes OBS do Monitor
+
+A emissão autenticada da chave OBS pelo dono permite leitura do feed do canal
+enquanto o vínculo Twitch usado na emissão estiver ativo. O Sentry guarda um hash por canal em
+`private.obs_overlay_keys`, substituído a cada emissão e removido na revogação
+ou na exclusão do canal. A validade é de 90 dias. O feed revalida a chave no
+Sentry, usa projeções de leitura já existentes e retorna dados sem cache.
+Credenciais de provedores e operações de escrita permanecem fora desse acesso.

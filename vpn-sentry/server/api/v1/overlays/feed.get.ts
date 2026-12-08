@@ -1,0 +1,59 @@
+import type { ClipSubmissionList, MonitoringChannel, components } from '@vpn/contracts'
+import { defineEventHandler, getHeader, getQuery } from 'h3'
+import { FoundationError, privateResponse } from '../../../utils/api-error'
+import { getClipIngestionService, getClipTriggerPhrases } from '../../../utils/clip-runtime'
+import { getMonitoringService } from '../../../utils/monitoring-runtime'
+import { requireObsKey } from '../../../utils/obs-overlay'
+
+export default defineEventHandler((event) =>
+  privateResponse(event, async () => {
+    const key = getHeader(event, 'x-vpn-overlay-key')
+    const { channelId, ownerId } = await requireObsKey(key)
+    const { sessions, clips } = getQuery(event)
+    if (
+      (sessions !== undefined && (typeof sessions !== 'string' || sessions.length > 256)) ||
+      (clips !== undefined && (typeof clips !== 'string' || clips.length > 512)) ||
+      (sessions !== undefined && clips !== undefined)
+    )
+      throw new FoundationError(400)
+
+    const monitor = getMonitoringService()
+    const intake = getClipIngestionService()
+    const listSessions = async (cursor?: string) => {
+      const page = await monitor.listSessions(ownerId, false, channelId, cursor)
+      return {
+        items: page.items.map(({ ownerId, ...session }) => session),
+        nextCursor: page.nextCursor
+      }
+    }
+    const listClips = async (cursor?: string) =>
+      (await intake.list(ownerId, channelId, { cursor })) as ClipSubmissionList
+
+    if (typeof sessions === 'string' || typeof clips === 'string') {
+      const page =
+        typeof sessions === 'string'
+          ? { sessions: await listSessions(sessions) }
+          : { clips: await listClips(typeof clips === 'string' ? clips : undefined) }
+      await requireObsKey(key)
+      return page satisfies components['schemas']['ObsOverlayFeed']
+    }
+
+    const [channels, sessionPage, clipPage, clipConsent, triggers] = await Promise.all([
+      monitor.listChannels(ownerId, false),
+      listSessions(),
+      listClips(),
+      intake.getConsent(ownerId, channelId),
+      getClipTriggerPhrases().list(ownerId, channelId)
+    ])
+    await requireObsKey(key)
+    const channel = channels.find((channel) => channel.id === channelId)
+    if (channel?.connectionStatus !== 'connected') throw new FoundationError(401)
+    return {
+      channel: channel as MonitoringChannel,
+      sessions: sessionPage,
+      clips: clipPage,
+      clipConsent,
+      triggers
+    } satisfies components['schemas']['ObsOverlayFeed']
+  })
+)

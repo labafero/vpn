@@ -307,6 +307,43 @@ export interface paths {
         patch: operations["setChannelMonitoring"];
         trace?: never;
     };
+    "/overlays/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gera uma chave OBS para o canal do dono e substitui a anterior */
+        post: operations["issueObsOverlayKey"];
+        /** Revoga a chave OBS do canal do dono */
+        delete: operations["revokeObsOverlayKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/overlays/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lê os dados do canal autorizado pela chave OBS */
+        get: operations["readObsOverlayFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -391,6 +428,34 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ObsOverlayAccess: {
+            key: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        ObsSessionPage: {
+            nextCursor: string | null;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                channelId: string;
+                streamId: string;
+                title: string;
+                category: string | null;
+                /** Format: date-time */
+                startedAt: string;
+                /** Format: date-time */
+                endedAt: string | null;
+            }[];
+        };
+        ObsOverlayFeed: {
+            channel?: components["schemas"]["MonitoringChannel"];
+            sessions?: components["schemas"]["ObsSessionPage"];
+            clips?: components["schemas"]["ClipSubmissionList"];
+            clipConsent?: components["schemas"]["ClipConsent"];
+            triggers?: components["schemas"]["ClipTriggerPhrase"][];
+        };
         /**
          * @description clip_create é reservado à captura agendada, ainda indisponível.
          * @enum {string}
@@ -1844,6 +1909,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonitoringChannel"];
+                };
+            };
+        };
+    };
+    issueObsOverlayKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chave exibida uma única vez */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObsOverlayAccess"];
+                };
+            };
+            /** @description Erro da solicitação */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    revokeObsOverlayKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chave removida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro da solicitação */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    readObsOverlayFeed: {
+        parameters: {
+            query?: {
+                sessions?: string;
+                clips?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Composição atual ou página de sessões ou clipes, conforme o cursor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObsOverlayFeed"];
+                };
+            };
+            /** @description Erro da solicitação */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
                 };
             };
         };

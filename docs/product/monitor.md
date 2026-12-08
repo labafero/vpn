@@ -107,3 +107,19 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
 O dono controla consentimentos independentes, importa o histórico disponível,
 configura frases-gatilho e inspeciona clips e evidências com origem, versão e
 timestamp.
+
+## Overlays para OBS
+
+O dono do canal pode gerar três fontes de navegador inspiradas no Overlay Deck,
+com prévias e fontes de navegador de 1920 × 1080 para uma captura de
+2560 × 1080 ajustada à largura da live. Cinema usa duas faixas fixas de 135 px
+e Tarja inferior uma faixa fixa de 270 px.
+Handcam oferece uma moldura transparente no canto inferior direito, Cinema
+deixa a cena entre duas faixas, e Tarja inferior concentra a telemetria no
+rodapé. As três fontes mostram o estado da live, título, categoria, duração e
+dados recentes de clipes e gatilhos. A opção `dados=1` abre, na mesma fonte,
+o painel de canal, consentimentos, gatilhos, sessões, clipes e detecções.
+
+A emissão ocorre no Monitor autenticado. O OBS abre a URL sem login e recebe
+acesso de leitura ao canal. A chave fica no fragmento da URL, vence em 90 dias
+e pode ser substituída ou desativada pelo dono.

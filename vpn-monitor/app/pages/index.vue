@@ -45,6 +45,13 @@ onMounted(load)
     <div class="mx-auto max-w-3xl space-y-4">
       <p class="text-sm uppercase tracking-[0.3em] text-primary">VPN Monitor</p>
       <h1 class="text-3xl font-semibold wrap-anywhere sm:text-4xl">Monitoramento privado</h1>
+      <UButton
+        to="/overlays"
+        icon="i-lucide-panels-top-left"
+        variant="soft"
+      >
+        Overlays para OBS
+      </UButton>
       <p class="text-neutral-300">
         Acompanhe somente os metadados das sessões autorizadas. Nenhum vídeo ou áudio é reproduzido
         aqui.

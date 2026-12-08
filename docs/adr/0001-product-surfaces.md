@@ -12,9 +12,10 @@ pertencem a outra.
 
 ## Decisão
 
-- `vpn-news` mantém o portal público, redação e overlays OBS.
+- `vpn-news` mantém o portal público, redação e overlays OBS editoriais.
 - `vpn-monitor` é a experiência autenticada para conexão, consentimento,
-  monitoramento e revisão de sessões, clips e detecções.
+  monitoramento e revisão de sessões, clips e detecções. Também oferece fontes
+  OBS de telemetria para o canal do dono.
 - `vpn-sentry` é o backend privado para integrações, autorização de provedores,
   dados sensíveis e execução de workers; não é uma UI de produto.
 - `vpn-site` é o portal institucional e a entrada de autenticação central. Nesta
