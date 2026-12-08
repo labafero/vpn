@@ -28,7 +28,7 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
     <div class="panels">
       <header class="signal">
         <div class="signal-label">
-          <span class="label">VPN Monitor</span>
+          <span class="label">VPN Sentry</span>
           <strong>{{ channel }}</strong>
           <span
             v-if="clock"
@@ -65,19 +65,6 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
         aria-hidden="true"
       ></div>
       <section class="deck">
-        <div class="headline">
-          <div class="news-label">
-            <span>VPN News</span>
-            <span
-              v-if="article"
-              class="city"
-            >
-              {{ article.cidade }}
-            </span>
-          </div>
-          <strong v-if="article">{{ article.title }}</strong>
-          <span class="news-domain">{{ newsDomain }}</span>
-        </div>
         <div
           v-if="clip"
           class="telemetry"
@@ -91,6 +78,13 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
             {{ detection.time }} · {{ detection.source }} · {{ detection.text }}
           </span>
         </div>
+        <footer class="editorial">
+          <span class="news-domain">{{ newsDomain }}</span>
+          <template v-if="article">
+            <span class="city">{{ article.cidade }}</span>
+            <strong class="news-title">{{ article.title }}</strong>
+          </template>
+        </footer>
       </section>
     </div>
   </div>
@@ -98,9 +92,9 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
 
 <style scoped>
 .composition {
-  --surface: #05090c;
-  --accent: #67e8f9;
-  --line: rgb(103 232 249 / 25%);
+  --surface: #18181b;
+  --line: #3f3f46;
+  --muted: #d4d4d8;
   --state: #d4d4d8;
   position: relative;
   container-type: size;
@@ -123,52 +117,55 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
 .signal,
 .deck {
   position: absolute;
-  display: flex;
   min-width: 0;
   background: var(--surface);
   font-size: clamp(5px, 1.8cqh, 24px);
 }
 .signal {
   inset: 0 0 auto;
+  display: flex;
   align-items: stretch;
   height: min(135px, 12.5cqh);
-  line-height: 1.15;
+  border-top: 2px solid var(--state);
   border-bottom: 1px solid var(--line);
+  line-height: 1.15;
 }
 .signal-label,
 .session,
-.headline,
 .telemetry {
   display: flex;
   min-width: 0;
   flex-direction: column;
   justify-content: center;
-  gap: 0.3em;
+  gap: 0.25em;
   padding: 0.45em 1.2em;
 }
 .signal-label + .signal-label,
-.session,
-.telemetry {
+.session {
   border-left: 1px solid var(--line);
 }
+.session {
+  flex: 1;
+}
+.signal strong,
+.telemetry strong {
+  font-size: 1.2em;
+  line-height: 1.15;
+}
 .label,
-.news-label,
 .status,
 .time,
 .detection,
+.city,
 .news-domain {
   font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }
 .label,
-.news-label,
 .status {
-  font-size: 0.82em;
-  letter-spacing: 0.06em;
+  font-size: 0.78em;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-}
-.label,
-.news-label {
-  color: var(--accent);
 }
 .status {
   color: var(--state);
@@ -176,75 +173,86 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
 }
 .status::before {
   display: inline-block;
-  width: 0.55em;
-  height: 0.55em;
-  margin-right: 0.5em;
-  border-radius: 50%;
+  width: 0.46em;
+  height: 0.46em;
+  margin-right: 0.65em;
   background: currentColor;
-  vertical-align: 0.05em;
+  vertical-align: 0.13em;
   content: '';
 }
+.label,
 .time,
 .detection,
 .news-domain {
-  color: #cbd5e1;
+  color: var(--muted);
 }
 .signal strong,
 .label,
-.detection {
+.detection,
+.telemetry strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .deck {
   inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
   height: min(135px, 12.5cqh);
   overflow: hidden;
   border-top: 1px solid var(--line);
 }
-.headline {
-  flex: 1.7;
-}
 .telemetry {
   flex: 1;
 }
-.news-label {
+.detection,
+.signal .time {
+  font-size: 0.76em;
+}
+.editorial {
   display: flex;
-  align-items: baseline;
-  gap: 0.75em;
+  min-width: 0;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.42em 1.2em;
+  background: #27272a;
+  font-size: 0.82em;
+  line-height: 1.18;
+}
+.telemetry + .editorial {
+  border-top: 1px solid var(--line);
+}
+.news-domain {
+  flex: none;
   white-space: nowrap;
 }
 .city {
+  flex: 0 0 auto;
+  max-width: 28%;
   overflow: hidden;
-  padding: 0.1em 0.45em;
-  border: 1px solid var(--line);
-  color: white;
+  padding: 0.14em 0.4em;
+  border: 1px solid #52525b;
+  font-size: 0.85em;
   text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.deck strong {
+.news-title {
   display: -webkit-box;
+  min-width: 0;
   overflow: hidden;
-  font-size: 1.15em;
-  line-height: 1.15;
+  font-weight: 550;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-.headline strong {
-  font-size: 1.45em;
-}
-.detection,
-.news-domain,
-.signal .time {
-  font-size: 0.8em;
 }
 .tarja-inferior .panels {
   position: absolute;
   inset: auto 0 0;
-  height: min(270px, 25cqh);
   display: grid;
+  height: min(270px, 25cqh);
   grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
   background: var(--surface);
-  border-top: 1px solid var(--line);
 }
 .tarja-inferior .signal,
 .tarja-inferior .deck {
@@ -253,23 +261,23 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
 }
 .tarja-inferior .deck {
   border-top: 0;
-  font-size: clamp(6px, 2cqh, 26px);
-}
-.handcam .signal,
-.handcam .deck {
-  border: 1px solid var(--line);
+  font-size: clamp(6px, 2.2cqh, 26px);
 }
 .handcam .signal {
   inset: 4cqh auto auto 4cqh;
   width: max-content;
   max-width: 72cqw;
-  height: 9cqh;
+  min-height: 9cqh;
+  height: auto;
 }
 .handcam .deck {
   inset: auto auto 4cqh 4cqh;
   width: 53cqw;
   height: auto;
-  min-height: 12.5cqh;
+  border: 1px solid var(--line);
+}
+.handcam .telemetry {
+  min-height: 8cqh;
 }
 .camera {
   position: absolute;
@@ -278,14 +286,14 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
   width: min(50cqh, 40cqw);
   aspect-ratio: 16 / 9;
   background:
-    linear-gradient(var(--accent), var(--accent)) top left,
-    linear-gradient(var(--accent), var(--accent)) top right,
-    linear-gradient(var(--accent), var(--accent)) bottom left,
-    linear-gradient(var(--accent), var(--accent)) bottom right,
-    linear-gradient(var(--accent), var(--accent)) top left,
-    linear-gradient(var(--accent), var(--accent)) top right,
-    linear-gradient(var(--accent), var(--accent)) bottom left,
-    linear-gradient(var(--accent), var(--accent)) bottom right;
+    linear-gradient(var(--muted), var(--muted)) top left,
+    linear-gradient(var(--muted), var(--muted)) top right,
+    linear-gradient(var(--muted), var(--muted)) bottom left,
+    linear-gradient(var(--muted), var(--muted)) bottom right,
+    linear-gradient(var(--muted), var(--muted)) top left,
+    linear-gradient(var(--muted), var(--muted)) top right,
+    linear-gradient(var(--muted), var(--muted)) bottom left,
+    linear-gradient(var(--muted), var(--muted)) bottom right;
   background-repeat: no-repeat;
   background-size:
     1.6cqh 2px,
