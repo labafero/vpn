@@ -42,10 +42,21 @@ python -m vpn_agent
 O aplicativo abre uma tela local para escolher a saída de áudio do jogo, o
 microfone e o modelo Whisper. O botão de conexão abre o Monitor autenticado no
 navegador; lá você escolhe o canal e autoriza o pareamento. Não é necessário
-copiar token, UUID de canal ou URL do Sentry no PowerShell. Os tokens da sessão
-VPN ficam apenas na memória do agente enquanto ele está aberto.
+copiar token, UUID de canal ou URL do Sentry no PowerShell. O agente guarda as
+escolhas de áudio e modelo para a próxima abertura. Se você marcar **Lembrar
+conexão VPN neste Windows**, a sessão será protegida pelo Windows (DPAPI) para
+a sua conta. **Desconectar VPN** remove a sessão local salva. Sem essa opção,
+os tokens ficam em memória enquanto o agente está aberto.
 
-O áudio da saída e do microfone é capturado em paralelo e misturado localmente.
+Você também pode marcar **Lembrar esta autorização neste Windows**. Desmarcar
+a autorização interrompe a captura e revoga a autorização local. Mesmo com a
+autorização lembrada, clique em **Iniciar monitoramento** para começar a
+captura. A autorização de clips continua sendo verificada no Monitor.
+
+O áudio da saída e do microfone é capturado por leitores independentes e
+misturado localmente em memória. Cada leitor continua capturando enquanto o
+outro dispositivo ou o Whisper processa seu bloco. Se uma fila de áudio encher,
+o agente descarta o bloco mais antigo e registra um aviso.
 Se o áudio do microfone já estiver dentro de uma saída virtual do Voicemeeter,
 selecione essa saída e desative a segunda fonte conforme a tela permitir. Áudio
 e transcrição integral não são enviados à VPN. Clips só são criados com

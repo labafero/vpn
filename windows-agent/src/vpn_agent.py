@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import json
+from queue import Empty, Full, Queue
 import re
 import sys
 import time
 import os
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
+from threading import Barrier, Event
 from typing import Iterable
+
+from vpn_agent_state import encode_session_update, open_vpn_request, save_session
 
 
 def normalize(text: str) -> str:
@@ -46,7 +49,113 @@ def mix_audio(output_audio, microphone_audio):
     return [(float(output_mono[index]) + float(microphone_mono[index])) * 0.5 for index in range(frame_count)]
 
 
-def emit_segment(segment, args, phrases, phrase_records, access_token, started):
+def enqueue_latest(blocks, block, overflow_message):
+    try:
+        blocks.put_nowait(block)
+    except Full:
+        try:
+            blocks.get_nowait()
+        except Empty:
+            pass
+        else:
+            print(overflow_message, flush=True)
+        blocks.put_nowait(block)
+
+
+@contextmanager
+def capture_devices(output, microphone, sample_rate, frames):
+    import numpy as np
+
+    devices = [output, microphone] if microphone else [output]
+    streams = [Queue(maxsize=2) for _ in devices]
+    stopping = Event()
+    ready = Barrier(len(devices))
+    read_size = max(1, sample_rate // 4)
+
+    def record(device, blocks):
+        try:
+            with device.recorder(samplerate=sample_rate) as recorder:
+                ready.wait()
+                sequence = 0
+                while not stopping.is_set():
+                    chunks = []
+                    remaining = frames
+                    while remaining and not stopping.is_set():
+                        audio = recorder.record(numframes=min(read_size, remaining))
+                        chunks.append(to_mono(audio))
+                        remaining -= len(audio)
+                    if stopping.is_set():
+                        return
+                    timestamp = datetime.now(timezone.utc).isoformat(), time.monotonic()
+                    enqueue_latest(
+                        blocks, (sequence, np.concatenate(chunks), timestamp),
+                        f"A mistura está atrasada. Um bloco antigo foi descartado de {device.name}.",
+                    )
+                    sequence += 1
+        except Exception:
+            ready.abort()
+            raise
+
+    with ThreadPoolExecutor(max_workers=len(devices)) as executor:
+        workers = [executor.submit(record, device, blocks) for device, blocks in zip(devices, streams)]
+
+        def read(blocks):
+            while True:
+                for worker in workers:
+                    if worker.done():
+                        worker.result()
+                try:
+                    return blocks.get(timeout=0.1)
+                except Empty:
+                    continue
+
+        def capture():
+            output_sequence, output_audio, timestamp = read(streams[0])
+            if not microphone:
+                return output_audio, timestamp
+
+            mic_sequence, mic_audio, _ = read(streams[1])
+            while output_sequence != mic_sequence:
+                if output_sequence < mic_sequence:
+                    output_sequence, output_audio, timestamp = read(streams[0])
+                else:
+                    mic_sequence, mic_audio, _ = read(streams[1])
+            return mix_audio(output_audio, mic_audio), timestamp
+
+        try:
+            yield capture
+        finally:
+            stopping.set()
+            # Wake readers waiting for a second device that could not open.
+            ready.abort()
+
+
+def process_audio(source, transcribe):
+    blocks = Queue(maxsize=2)
+    stopping = Event()
+
+    def process():
+        while not stopping.is_set():
+            try:
+                block = blocks.get(timeout=0.1)
+            except Empty:
+                continue
+            transcribe(block)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        worker = executor.submit(process)
+        try:
+            with source as capture:
+                while True:
+                    block = capture()
+                    if worker.done():
+                        worker.result()
+                    enqueue_latest(blocks, block, "A transcrição está atrasada. Um bloco antigo de áudio foi descartado.")
+        finally:
+            stopping.set()
+
+
+def emit_segment(segment, args, phrases, phrase_records, session, started, captured):
     text = segment.text.strip()
     matches = find_phrases(text, phrases)
     if not matches:
@@ -54,8 +163,8 @@ def emit_segment(segment, args, phrases, phrase_records, access_token, started):
     detection = {
         "type": "trigger",
         "phrases": matches,
-        "capturedAt": datetime.now(timezone.utc).isoformat(),
-        "localOffsetSeconds": round(time.monotonic() - started),
+        "capturedAt": captured[0],
+        "localOffsetSeconds": round(captured[1] - started),
         "segmentStartSeconds": segment.start,
         "segmentEndSeconds": segment.end,
     }
@@ -74,52 +183,26 @@ def emit_segment(segment, args, phrases, phrase_records, access_token, started):
             ],
         }).encode("utf-8")
         try:
-            response = open_authenticated_request(
+            response = open_vpn_request(
                 f"{args.sentry_url.rstrip('/')}/api/v1/channels/{args.channel_id}/clips/trigger",
                 data=request_body,
                 method="POST",
-                access_token=access_token,
+                session=session,
+                on_refresh=remember_worker_session,
             )
             with response:
                 detection["clip"] = json.loads(response.read())
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
+        except (OSError, ValueError) as error:
             detection["clipError"] = str(error)
     print(json.dumps(detection, ensure_ascii=False), flush=True)
 
 
-def open_authenticated_request(url, *, data, method, access_token):
-    headers = {"Content-Type": "application/json"}
-    token = os.environ.get("VPN_ACCESS_TOKEN", access_token)
-    request = urllib.request.Request(
-        url, data=data, headers={**headers, "Authorization": f"Bearer {token}"}, method=method
-    )
-    try:
-        return urllib.request.urlopen(request, timeout=25)
-    except urllib.error.HTTPError as error:
-        if error.code != 401:
-            raise
-    supabase_url = os.environ.get("VPN_SUPABASE_URL", "")
-    supabase_key = os.environ.get("VPN_SUPABASE_KEY", "")
-    refresh_token = os.environ.get("VPN_REFRESH_TOKEN", "")
-    if not (supabase_url and supabase_key and refresh_token):
-        raise urllib.error.HTTPError(url, 401, "VPN session expired", {}, None)
-    refresh_request = urllib.request.Request(
-        f"{supabase_url.rstrip('/')}/auth/v1/token?grant_type=refresh_token",
-        data=json.dumps({"refresh_token": refresh_token}).encode("utf-8"),
-        headers={"apikey": supabase_key, "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(refresh_request, timeout=15) as response:
-        session = json.loads(response.read())
-    os.environ["VPN_ACCESS_TOKEN"] = session["access_token"]
-    os.environ["VPN_REFRESH_TOKEN"] = session["refresh_token"]
-    retry = urllib.request.Request(
-        url,
-        data=data,
-        headers={**headers, "Authorization": f"Bearer {session['access_token']}"},
-        method=method,
-    )
-    return urllib.request.urlopen(retry, timeout=25)
+def remember_worker_session(session):
+    remember = os.environ.get("VPN_REMEMBER_SESSION")
+    if remember == "1":
+        save_session(session)
+    elif remember == "0":
+        print(encode_session_update(session), flush=True)
 
 
 def main() -> int:
@@ -162,15 +245,23 @@ def main() -> int:
     access_token = os.environ.get("VPN_ACCESS_TOKEN", "")
     if bool(args.channel_id) != bool(args.sentry_url) or (args.channel_id and not access_token):
         parser.error("para criar clips configure --channel-id, --sentry-url e VPN_ACCESS_TOKEN")
+    session = {
+        "accessToken": access_token,
+        "refreshToken": os.environ.get("VPN_REFRESH_TOKEN", ""),
+        "supabaseUrl": os.environ.get("VPN_SUPABASE_URL", ""),
+        "supabaseKey": os.environ.get("VPN_SUPABASE_KEY", ""),
+        "sentryApiUrl": f"{args.sentry_url.rstrip('/')}/api/v1" if args.sentry_url else "",
+        "channelId": args.channel_id,
+    }
     phrases = args.phrase
     phrase_records = []
     if args.channel_id:
-        request = urllib.request.Request(
-            f"{args.sentry_url.rstrip('/')}/api/v1/channels/{args.channel_id}/trigger-phrases",
-            headers={"Authorization": f"Bearer {access_token}"},
-        )
         try:
-            with urllib.request.urlopen(request, timeout=15) as response:
+            with open_vpn_request(
+                f"{session['sentryApiUrl']}/channels/{args.channel_id}/trigger-phrases",
+                session,
+                on_refresh=remember_worker_session,
+            ) as response:
                 configured = json.loads(response.read())
             if not isinstance(configured, list):
                 raise ValueError("Resposta inválida de frases-gatilho")
@@ -184,7 +275,7 @@ def main() -> int:
                 and row.get("enabled") is True
             ]
             phrases = [row["text"] for row in phrase_records]
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as error:
+        except (OSError, ValueError) as error:
             print(f"Não foi possível carregar frases-gatilho do Sentry: {error}", file=sys.stderr)
             return 2
     if not phrases:
@@ -233,29 +324,15 @@ def main() -> int:
     print(f"Capturando {sources}; Ctrl+C encerra. Áudio fica local.", flush=True)
     sample_rate = 16000
     started = time.monotonic()
+    def transcribe(block):
+        audio, timestamp = block
+        segments, _ = model.transcribe(audio, language=args.language, vad_filter=True, beam_size=1)
+        for segment in segments:
+            emit_segment(segment, args, phrases, phrase_records, session, started, timestamp)
+
+    frames = sample_rate * args.segment_seconds
     try:
-        with speaker.recorder(samplerate=sample_rate) as output_recorder:
-            if microphone:
-                with microphone.recorder(samplerate=sample_rate) as microphone_recorder:
-                    with ThreadPoolExecutor(max_workers=2) as executor:
-                        while True:
-                            frames = sample_rate * args.segment_seconds
-                            output_future = executor.submit(output_recorder.record, frames)
-                            microphone_future = executor.submit(microphone_recorder.record, frames)
-                            audio = mix_audio(output_future.result(), microphone_future.result())
-                            segments, _ = model.transcribe(
-                                audio, language=args.language, vad_filter=True, beam_size=1
-                            )
-                            for segment in segments:
-                                emit_segment(segment, args, phrases, phrase_records, access_token, started)
-            else:
-                while True:
-                    audio = to_mono(output_recorder.record(numframes=sample_rate * args.segment_seconds))
-                    segments, _ = model.transcribe(
-                        audio, language=args.language, vad_filter=True, beam_size=1
-                    )
-                    for segment in segments:
-                        emit_segment(segment, args, phrases, phrase_records, access_token, started)
+        process_audio(capture_devices(speaker, microphone, sample_rate, frames), transcribe)
     except KeyboardInterrupt:
         print("Agente encerrado.", flush=True)
     return 0

@@ -1,11 +1,85 @@
 import unittest
+import io
+import sys
+from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Event
+from unittest.mock import patch
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from vpn_agent import find_phrases, mix_audio, normalize
 from vpn_agent_ui import MONITOR_URL, PairingServer, wire_control_buttons
+from vpn_agent_state import forget_session, load_session, open_vpn_request, save_session
 
 
 class PhraseMatchingTests(unittest.TestCase):
+    def test_output_keeps_reading_when_microphone_is_waiting(self):
+        import numpy as np
+        from vpn_agent import capture_devices
+
+        output_reread = Event()
+        block_consumed = Event()
+
+        class Device:
+            def __init__(self, name, read):
+                self.name, self.read = name, read
+
+            def recorder(self, *, samplerate):
+                return nullcontext(self)
+
+            def record(self, *, numframes):
+                return self.read(numframes)
+
+        calls = 0
+        mic_calls = 0
+
+        def read_output(_frames):
+            nonlocal calls
+            calls += 1
+            if calls > 1:
+                output_reread.set()
+                block_consumed.wait(1)
+            return np.array([[0.25]], dtype=np.float32)
+
+        def read_mic(_frames):
+            nonlocal mic_calls
+            mic_calls += 1
+            if not output_reread.wait(1):
+                raise AssertionError("A saída esperou o microfone antes de voltar a ler")
+            if mic_calls > 1:
+                block_consumed.wait(1)
+            return np.array([[0.75]], dtype=np.float32)
+
+        with capture_devices(Device("saída", read_output), Device("microfone", read_mic), 4, 1) as capture:
+            try:
+                audio, _timestamp = capture()
+                self.assertEqual(audio.tolist(), [0.5])
+            finally:
+                block_consumed.set()
+
+    def test_capture_continues_while_transcription_is_busy(self):
+        from vpn_agent import process_audio
+
+        processing = Event()
+        next_read = Event()
+        readings = iter([1, 2])
+
+        def capture():
+            block = next(readings)
+            if block == 2:
+                self.assertTrue(processing.wait(1))
+                next_read.set()
+            return block
+
+        def transcribe(_block):
+            processing.set()
+            self.assertTrue(next_read.wait(1))
+
+        with self.assertRaises(StopIteration):
+            process_audio(nullcontext(capture), transcribe)
+
     def test_normalizes_case_and_punctuation(self):
         self.assertEqual(normalize("AÇÃO, AGORA!"), "ação agora")
 
@@ -59,6 +133,33 @@ class AgentUiTests(unittest.TestCase):
 
         self.assertEqual(headers["Access-Control-Allow-Origin"], MONITOR_URL)
         self.assertNotIn("Access-Control-Allow-Private-Network", headers)
+
+
+class SessionTests(unittest.TestCase):
+    def test_renewal_saves_both_rotated_tokens_before_retry(self):
+        session = {"accessToken": "old", "refreshToken": "old-refresh", "supabaseUrl": "https://auth.example",
+                   "supabaseKey": "public"}
+        renewed = []
+        unauthorized = HTTPError("https://api.example", 401, "Expired", {}, None)
+        tokens = io.BytesIO(b'{"access_token":"new","refresh_token":"new-refresh"}')
+        success = io.BytesIO(b'{}')
+        with patch("vpn_agent_state.urllib.request.urlopen", side_effect=[unauthorized, tokens, success]) as send:
+            response = open_vpn_request("https://api.example", session, on_refresh=lambda value: renewed.append(value.copy()))
+        self.assertIs(response, success)
+        self.assertEqual(renewed[0]["refreshToken"], "new-refresh")
+        self.assertEqual(send.call_args.args[0].get_header("Authorization"), "Bearer new")
+
+    @unittest.skipUnless(sys.platform == "win32", "DPAPI disponível no Windows")
+    def test_windows_session_roundtrip_and_removal(self):
+        with TemporaryDirectory() as folder, patch("vpn_agent_state.agent_home", return_value=Path(folder)):
+            session = {"accessToken": "synthetic-access-token", "refreshToken": "synthetic-refresh-token",
+                       "channelId": "test", "sentryApiUrl": "https://api.example",
+                       "supabaseUrl": "https://auth.example", "supabaseKey": "public"}
+            save_session(session)
+            self.assertNotIn(b"synthetic-refresh-token", (Path(folder) / "session.dpapi").read_bytes())
+            self.assertEqual(load_session(), session)
+            forget_session()
+            self.assertIsNone(load_session())
 
 
 if __name__ == "__main__":

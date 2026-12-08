@@ -13,6 +13,10 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.error
 import urllib.request
+from vpn_agent_state import (
+    SESSION_FIELDS, SESSION_UPDATE_PREFIX, agent_home, decode_session_update,
+    forget_session, load_preferences, load_session, open_vpn_request, save_preferences, save_session,
+)
 
 MONITOR_URL = "https://vpn-monitor.labafero.com"
 
@@ -55,10 +59,7 @@ class PairingServer:
                     if not 1 <= length <= 12000:
                         raise ValueError("invalid body length")
                     body = json.loads(self.rfile.read(length))
-                    required = {
-                        "state", "accessToken", "refreshToken", "channelId",
-                        "sentryApiUrl", "supabaseUrl", "supabaseKey"
-                    }
+                    required = SESSION_FIELDS | {"state"}
                     if set(body) != required or body["state"] != pairing_state:
                         raise ValueError("invalid pairing state")
                     if not all(isinstance(body[key], str) and body[key] for key in required - {"state"}):
@@ -105,6 +106,20 @@ def request_json(url: str, *, method: str = "GET", body=None, headers=None):
 
 
 def launch_ui() -> int:
+    import msvcrt
+
+    home = agent_home()
+    home.mkdir(parents=True, exist_ok=True)
+    with (home / "agent.lock").open("a+b") as lock:
+        try:
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            print("O agente VPN já está aberto.", file=sys.stderr)
+            return 1
+        return _launch_ui()
+
+
+def _launch_ui() -> int:
     import tkinter as tk
     from tkinter import messagebox, ttk
 
@@ -112,13 +127,14 @@ def launch_ui() -> int:
 
     root = tk.Tk()
     root.title("VPN · Transcrição local")
-    root.geometry("640x700")
-    root.minsize(540, 620)
+    root.geometry("660x790")
+    root.minsize(540, 730)
 
     config = None
     session = None
     pairing_server = None
     process = None
+    preferences = load_preferences()
     status = tk.StringVar(value="Carregando configuração pública da VPN…")
 
     frame = ttk.Frame(root, padding=24)
@@ -136,10 +152,12 @@ def launch_ui() -> int:
 
     outputs = [device.name for device in sc.all_microphones(include_loopback=True) if device.isloopback]
     microphones = [device.name for device in sc.all_microphones(include_loopback=False)]
-    output_var = tk.StringVar(value=outputs[0] if outputs else "")
+    saved_output = preferences.get("output")
+    output_var = tk.StringVar(value=saved_output if saved_output in outputs else "")
     no_separate_microphone = "(microfone já incluído na saída)"
     microphone_options = [no_separate_microphone, *microphones]
-    mic_var = tk.StringVar(value=microphone_options[1] if len(microphone_options) > 1 else no_separate_microphone)
+    saved_microphone = preferences.get("microphone")
+    mic_var = tk.StringVar(value=saved_microphone if saved_microphone in microphone_options else no_separate_microphone)
     ttk.Label(frame, text="Áudio do jogo (loopback da saída)").pack(anchor="w", pady=(8, 0))
     output_box = ttk.Combobox(frame, textvariable=output_var, values=outputs, state="readonly")
     output_box.pack(fill="x", pady=(4, 8))
@@ -147,20 +165,51 @@ def launch_ui() -> int:
     mic_box = ttk.Combobox(frame, textvariable=mic_var, values=microphone_options, state="readonly")
     mic_box.pack(fill="x", pady=(4, 8))
 
-    model_var = tk.StringVar(value="small")
+    models = ("base", "small", "medium")
+    saved_model = preferences.get("model")
+    model_var = tk.StringVar(value=saved_model if saved_model in models else "small")
     ttk.Label(frame, text="Modelo Whisper local").pack(anchor="w")
-    model_box = ttk.Combobox(frame, textvariable=model_var, values=["base", "small", "medium"], state="readonly")
+    model_box = ttk.Combobox(frame, textvariable=model_var, values=models, state="readonly")
     model_box.pack(fill="x", pady=(4, 8))
 
-    accepted = tk.BooleanVar(value=False)
+    remember_consent = tk.BooleanVar(value=preferences.get("rememberConsent") is True)
+    accepted = tk.BooleanVar(value=remember_consent.get())
+    remember_vpn = tk.BooleanVar(value=False)
+
+    def persist_preferences(*_):
+        try:
+            save_preferences({
+                "output": output_var.get(),
+                "microphone": mic_var.get(),
+                "model": model_var.get(),
+                "rememberConsent": accepted.get() and remember_consent.get(),
+            })
+        except OSError as error:
+            status.set(f"Não foi possível salvar as preferências: {error}")
+
+    def consent_changed():
+        if not accepted.get():
+            remember_consent.set(False)
+            if process and process.poll() is None:
+                stop()
+        persist_preferences()
+
+    for variable in (output_var, mic_var, model_var):
+        variable.trace_add("write", persist_preferences)
+
     ttk.Checkbutton(
         frame,
         text="Autorizo capturar áudio localmente e criar clips quando houver gatilhos.",
         variable=accepted,
+        command=consent_changed,
     ).pack(anchor="w", pady=(12, 8))
+    ttk.Checkbutton(
+        frame, text="Lembrar esta autorização neste Windows",
+        variable=remember_consent, command=consent_changed,
+    ).pack(anchor="w")
     ttk.Label(
         frame,
-        text="A confirmação vale somente enquanto o agente estiver aberto. Áudio e transcrição não saem deste computador.",
+        text="A captura começa ao clicar em Iniciar monitoramento. Desmarque a autorização para revogá-la.",
         wraplength=580,
     ).pack(anchor="w")
 
@@ -170,12 +219,18 @@ def launch_ui() -> int:
 
     controls = ttk.Frame(frame)
     controls.pack(fill="x")
-    sign_in_button = ttk.Button(controls, text="Conectar com a conta VPN")
+    sign_in_button = ttk.Button(controls, text="Conectar com a conta VPN", state="disabled")
     sign_in_button.pack(side="left")
     start_button = ttk.Button(controls, text="Iniciar monitoramento", state="disabled")
     start_button.pack(side="left", padx=8)
     stop_button = ttk.Button(controls, text="Parar", state="disabled")
     stop_button.pack(side="left")
+    connection = ttk.Frame(frame)
+    connection.pack(fill="x", pady=(8, 0))
+    remember_button = ttk.Checkbutton(connection, text="Lembrar conexão VPN neste Windows", variable=remember_vpn)
+    remember_button.pack(side="left")
+    disconnect_button = ttk.Button(connection, text="Desconectar VPN", state="disabled")
+    disconnect_button.pack(side="right")
 
     def append_log(message: str):
         log.configure(state="normal")
@@ -183,22 +238,79 @@ def launch_ui() -> int:
         log.see("end")
         log.configure(state="disabled")
 
-    def bootstrap():
-        nonlocal config
+    def remember_connection():
         try:
-            config = request_json(f"{MONITOR_URL}/api/agent/config")
-            if not config.get("sentryApiUrl"):
+            if remember_vpn.get() and session:
+                save_session(session)
+            elif not remember_vpn.get():
+                forget_session()
+        except OSError as error:
+            messagebox.showerror("Não foi possível atualizar a sessão salva", str(error))
+            remember_vpn.set(not remember_vpn.get())
+
+    def clip_consent(current, on_refresh):
+        with open_vpn_request(
+            f"{current['sentryApiUrl'].rstrip('/')}/channels/{current['channelId']}/clip-consent",
+            current,
+            on_refresh=on_refresh,
+        ) as response:
+            return json.load(response)
+
+    def connected(current):
+        nonlocal session
+        session = current
+        channel_label.set(current["channelId"])
+        start_button.configure(state="normal")
+        disconnect_button.configure(state="normal")
+        status.set("Conta e canal conectados. A captura está parada.")
+
+    def matches_config(current, public_config):
+        return all(current[key] == public_config[key] for key in ("sentryApiUrl", "supabaseUrl", "supabaseKey"))
+
+    def finish_bootstrap(public_config, restored, message):
+        nonlocal config
+        config = public_config
+        sign_in_button.configure(state="normal")
+        remember_button.configure(state="normal")
+        if restored:
+            remember_vpn.set(True)
+            connected(restored)
+        else:
+            status.set(message)
+
+    def bootstrap():
+        public_config = None
+        restored = None
+        message = "Pronto. Conecte sua conta VPN para escolher o canal."
+        try:
+            public_config = request_json(f"{MONITOR_URL}/api/agent/config")
+            if not all(public_config.get(key) for key in ("sentryApiUrl", "supabaseUrl", "supabaseKey")):
+                public_config = None
                 raise ValueError("A configuração pública da VPN está incompleta.")
-            status.set("Pronto. Conecte sua conta VPN para escolher o canal.")
-        except Exception as error:
-            status.set(f"Não foi possível conectar à VPN: {error}")
+            saved = load_session()
+            if saved and matches_config(saved, public_config):
+                clip_consent(saved, save_session)
+                restored = saved
+            elif saved:
+                message = "A configuração VPN mudou. Conecte a conta novamente."
+        except urllib.error.HTTPError as error:
+            if public_config and error.code in (400, 401, 403, 404):
+                message = "Não foi possível restaurar a sessão. Conecte a conta novamente."
+            else:
+                message = f"Não foi possível conectar à VPN: {error}"
+        except (OSError, ValueError) as error:
+            message = f"Não foi possível restaurar a conexão VPN: {error}"
+        root.after(0, lambda: finish_bootstrap(public_config, restored, message))
 
     def pair_with_vpn():
         nonlocal pairing_server
         if not config:
-            messagebox.showerror("VPN indisponível", status.get())
+            sign_in_button.configure(state="disabled")
+            remember_button.configure(state="disabled")
+            threading.Thread(target=bootstrap, daemon=True).start()
             return
         sign_in_button.configure(state="disabled")
+        start_button.configure(state="disabled")
         if pairing_server:
             pairing_server.close()
         pairing_server = PairingServer()
@@ -209,23 +321,47 @@ def launch_ui() -> int:
         wait_for_pairing(pairing_server)
 
     def wait_for_pairing(server):
-        nonlocal session
+        nonlocal pairing_server
+        if pairing_server is not server:
+            return
         try:
-            session = server.result.get_nowait()
+            paired = server.result.get_nowait()
         except queue.Empty:
             root.after(400, lambda: wait_for_pairing(server))
             return
-        if not session:
-            sign_in_button.configure(state="normal")
-            return
         server.close()
-        channel_label.set(session["channelId"])
-        start_button.configure(state="normal")
+        pairing_server = None
         sign_in_button.configure(state="normal")
-        status.set("Conta e canal conectados. Configure o áudio e confirme o consentimento local.")
+        if not matches_config(paired, config):
+            status.set("A configuração do pareamento mudou. Reabra o agente e tente novamente.")
+            if session:
+                start_button.configure(state="normal")
+            return
+        connected(paired)
+        remember_connection()
+
+    def disconnect():
+        nonlocal session, pairing_server
+        if process and process.poll() is None:
+            stop()
+        try:
+            forget_session()
+        except OSError as error:
+            messagebox.showerror("Não foi possível remover a sessão salva", str(error))
+            return
+        session = None
+        if pairing_server:
+            pairing_server.close()
+            pairing_server = None
+        sign_in_button.configure(state="normal")
+        remember_vpn.set(False)
+        channel_label.set("Nenhum canal conectado")
+        start_button.configure(state="disabled")
+        disconnect_button.configure(state="disabled")
+        status.set("Conta VPN desconectada neste agente.")
 
     def start():
-        nonlocal process
+        nonlocal process, session
         if not session:
             messagebox.showerror("Canal necessário", "Conecte sua conta VPN e escolha o canal no navegador.")
             return
@@ -236,11 +372,10 @@ def launch_ui() -> int:
             messagebox.showerror("Consentimento necessário", "Marque o consentimento local antes de iniciar.")
             return
         try:
-            consent = request_json(
-                f"{session['sentryApiUrl'].rstrip('/')}/channels/{session['channelId']}/clip-consent",
-                headers={"Authorization": f"Bearer {session['accessToken']}"},
-            )
-        except Exception as error:
+            if remember_vpn.get():
+                session = load_session() or session
+            consent = clip_consent(session, save_session if remember_vpn.get() else lambda _session: None)
+        except (OSError, ValueError) as error:
             messagebox.showerror("Não foi possível validar o consentimento", str(error))
             return
         if not consent.get("manualEnabled") or not consent.get("canDownload"):
@@ -255,6 +390,7 @@ def launch_ui() -> int:
             "VPN_REFRESH_TOKEN": session["refreshToken"],
             "VPN_SUPABASE_URL": session["supabaseUrl"],
             "VPN_SUPABASE_KEY": session["supabaseKey"],
+            "VPN_REMEMBER_SESSION": "1" if remember_vpn.get() else "0",
         })
         sentry_base = session["sentryApiUrl"].removesuffix("/api/v1")
         command = [
@@ -270,26 +406,59 @@ def launch_ui() -> int:
         process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         start_button.configure(state="disabled")
         stop_button.configure(state="normal")
+        sign_in_button.configure(state="disabled")
+        remember_button.configure(state="disabled")
         status.set("Captura ativa; Whisper está processando o áudio localmente.")
 
-        def read_output():
-            if process and process.stdout:
-                for line in process.stdout:
+        def read_output(child):
+            session_update = None
+            if child.stdout:
+                for line in child.stdout:
+                    if line.startswith(SESSION_UPDATE_PREFIX):
+                        try:
+                            session_update = decode_session_update(line.rstrip())
+                        except (OSError, ValueError):
+                            root.after(0, lambda: append_log("Não foi possível atualizar a sessão VPN em memória."))
+                        continue
                     root.after(0, lambda value=line.rstrip(): append_log(value))
-            root.after(0, lambda: stop_button.configure(state="disabled"))
-            root.after(0, lambda: start_button.configure(state="normal"))
+            child.wait()
+            root.after(0, lambda: capture_finished(child, session_update))
 
-        threading.Thread(target=read_output, daemon=True).start()
+        threading.Thread(target=read_output, args=(process,), daemon=True).start()
+
+    def capture_finished(child, session_update):
+        nonlocal session
+        if process is not child:
+            return
+        if session and remember_vpn.get():
+            try:
+                session = load_session() or session
+            except (OSError, ValueError) as error:
+                append_log(f"Não foi possível reler a sessão salva: {error}")
+        elif session and session_update:
+            session.update(session_update)
+        stop_button.configure(state="disabled")
+        sign_in_button.configure(state="normal")
+        remember_button.configure(state="normal")
+        if session:
+            start_button.configure(state="normal")
+            status.set("Captura parada.")
 
     def stop():
         if process and process.poll() is None:
             process.terminate()
+            process.wait()
         stop_button.configure(state="disabled")
-        status.set("Monitoramento parado. A sessão VPN permanece ativa até fechar o agente.")
+        status.set("Monitoramento parado.")
 
     wire_control_buttons(sign_in_button, start_button, stop_button, pair_with_vpn, start, stop)
+    remember_button.configure(command=remember_connection, state="disabled")
+    disconnect_button.configure(command=disconnect)
     threading.Thread(target=bootstrap, daemon=True).start()
     root.mainloop()
+    if pairing_server:
+        pairing_server.close()
     if process and process.poll() is None:
         process.terminate()
+        process.wait()
     return 0

@@ -35,6 +35,11 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
   Ele transcreve com Whisper local e solicita clips Twitch para frases
   configuradas. A detecção mostra origem `Whisper local`; áudio e transcrição
   integral não são enviados à VPN.
+- O agente lembra os dispositivos e o modelo Whisper escolhidos. Na conta
+  Windows atual, o usuário pode optar por lembrar a autorização de captura
+  local e a conexão VPN protegida pelo sistema. A captura começa somente após
+  o usuário iniciar o monitoramento. Desmarcar a autorização interrompe a
+  captura, e desconectar remove a sessão local do agente.
 - Consolidar `/clips` nas abas Clipes, Gatilhos, Chave OpenAI e Captura agendada
   e histórico. A lista permite filtrar por estado e modo de captura e buscar por
   título no conjunto completo paginado; `/clips/gatilhos` redireciona para a aba
