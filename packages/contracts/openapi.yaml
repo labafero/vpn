@@ -772,17 +772,57 @@ paths:
   /overlays/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: readObsOverlayAccess
+      summary: Lê a chave OBS ativa do canal do dono
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Chave salva ou situação do link existente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsOverlayAccess' }
+        default:
+          description: Erro da solicitação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
     post:
       operationId: issueObsOverlayKey
       summary: Gera uma chave OBS para o canal do dono e substitui a anterior
       security: [{ bearerAuth: [] }]
       responses:
         '200':
-          description: Chave exibida uma única vez
+          description: Chave permanente até substituição ou revogação
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ObsOverlayAccess'
+        default:
+          description: Erro da solicitação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+    put:
+      operationId: rememberObsOverlayKey
+      summary: Salva a chave ativa fornecida pelo dono sem substituir o link
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key]
+              properties:
+                key: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+      responses:
+        '200':
+          description: Chave ativa salva
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsOverlayAccess' }
         default:
           description: Erro da solicitação
           content:
@@ -920,10 +960,12 @@ components:
     ObsOverlayAccess:
       type: object
       additionalProperties: false
-      required: [key, expiresAt]
+      required: [key, legacy]
       properties:
-        key: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
-        expiresAt: { type: string, format: date-time }
+        key: { type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{43}$' }
+        legacy:
+          type: boolean
+          description: Existe uma chave ativa anterior que ainda pode ser salva pelo dono.
     ObsSessionPage:
       type: object
       additionalProperties: false

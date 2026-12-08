@@ -316,8 +316,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
-        put?: never;
+        /** Lê a chave OBS ativa do canal do dono */
+        get: operations["readObsOverlayAccess"];
+        /** Salva a chave ativa fornecida pelo dono sem substituir o link */
+        put: operations["rememberObsOverlayKey"];
         /** Gera uma chave OBS para o canal do dono e substitui a anterior */
         post: operations["issueObsOverlayKey"];
         /** Revoga a chave OBS do canal do dono */
@@ -429,9 +431,9 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         ObsOverlayAccess: {
-            key: string;
-            /** Format: date-time */
-            expiresAt: string;
+            key: string | null;
+            /** @description Existe uma chave ativa anterior que ainda pode ser salva pelo dono. */
+            legacy: boolean;
         };
         ObsSessionPage: {
             nextCursor: string | null;
@@ -1913,6 +1915,74 @@ export interface operations {
             };
         };
     };
+    readObsOverlayAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chave salva ou situação do link existente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObsOverlayAccess"];
+                };
+            };
+            /** @description Erro da solicitação */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    rememberObsOverlayKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Chave ativa salva */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObsOverlayAccess"];
+                };
+            };
+            /** @description Erro da solicitação */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     issueObsOverlayKey: {
         parameters: {
             query?: never;
@@ -1924,7 +1994,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Chave exibida uma única vez */
+            /** @description Chave permanente até substituição ou revogação */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
       headers['x-vercel-protection-bypass'] = config.sentryProtectionBypassSecret
     if (authorize || callback) headers['X-OAuth-Nonce'] = nonce
     let body: string | undefined
-    if (method === 'POST' || method === 'PATCH') {
+    if (method === 'POST' || method === 'PATCH' || method === 'PUT') {
       headers['Content-Type'] = 'application/json'
       body = JSON.stringify(await readBody(event))
     }

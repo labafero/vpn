@@ -1,14 +1,22 @@
 <script setup lang="ts">
+import { resolveVpnAppUrls } from '@vpn/ui'
+import type { ObsLayout } from '~/utils/obs-layouts'
+
 defineProps<{
-  model: 'handcam' | 'cinema' | 'tarja-inferior'
+  model: ObsLayout
   channel: string
   status: string
   tone: 'live' | 'pending' | 'offline' | 'error'
   title: string
   category: string
   elapsed: string
-  activity?: { label: string; text: string; source?: string; time?: string }
+  clock?: string
+  clip?: string
+  detection?: { text: string; source: string; time: string }
+  article?: { title: string; cidade: string }
 }>()
+
+const newsDomain = new URL(resolveVpnAppUrls('production').news).host
 </script>
 
 <template>
@@ -17,114 +25,91 @@ defineProps<{
     :class="model"
     :data-tone="tone"
   >
-    <div
-      v-if="model === 'handcam'"
-      class="camera"
-      aria-hidden="true"
-    ></div>
-    <div
-      v-if="model === 'cinema'"
-      class="film-top"
-    >
-      <span class="brand">VPN Sentry</span>
-      <strong class="channel">{{ channel }}</strong>
-      <span class="status">{{ status }}</span>
-      <span
-        v-if="elapsed !== '—'"
-        class="time"
-      >
-        {{ elapsed }}
-      </span>
-    </div>
-    <section class="deck">
-      <div
-        v-if="model !== 'cinema'"
-        class="identity"
-      >
-        <span class="brand">{{ channel }}</span>
-        <span class="status">{{ status }}</span>
-        <span
-          v-if="elapsed !== '—'"
-          class="time"
+    <div class="panels">
+      <header class="signal">
+        <div class="signal-label">
+          <span class="label">VPN Monitor</span>
+          <strong>{{ channel }}</strong>
+          <span
+            v-if="clock"
+            class="time"
+          >
+            {{ clock }}
+          </span>
+        </div>
+        <div class="signal-label">
+          <span class="status">{{ status }}</span>
+          <span
+            v-if="elapsed !== '—'"
+            class="time"
+          >
+            {{ elapsed }}
+          </span>
+        </div>
+        <div
+          v-if="title || category"
+          class="session"
         >
-          {{ elapsed }}
-        </span>
-      </div>
-      <div class="headline">
-        <span>{{ category || channel }}</span>
-        <strong>{{ title }}</strong>
-      </div>
+          <span
+            v-if="category"
+            class="label"
+          >
+            {{ category }}
+          </span>
+          <strong v-if="title">{{ title }}</strong>
+        </div>
+      </header>
       <div
-        v-if="activity && model !== 'handcam'"
-        class="telemetry"
-      >
-        <span>{{ activity.label }}</span>
-        <strong>{{ activity.text }}</strong>
-        <span v-if="activity.source">
-          {{ activity.source }}
-          <span class="time">· {{ activity.time }}</span>
-        </span>
-      </div>
-    </section>
+        v-if="model === 'handcam'"
+        class="camera"
+        aria-hidden="true"
+      ></div>
+      <section class="deck">
+        <div class="headline">
+          <div class="news-label">
+            <span>VPN News</span>
+            <span
+              v-if="article"
+              class="city"
+            >
+              {{ article.cidade }}
+            </span>
+          </div>
+          <strong v-if="article">{{ article.title }}</strong>
+          <span class="news-domain">{{ newsDomain }}</span>
+        </div>
+        <div
+          v-if="clip"
+          class="telemetry"
+        >
+          <span class="label">Último clipe</span>
+          <strong>{{ clip }}</strong>
+          <span
+            v-if="detection"
+            class="detection"
+          >
+            {{ detection.time }} · {{ detection.source }} · {{ detection.text }}
+          </span>
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .composition {
-  --surface: #18181b;
-  --line: #3f3f46;
-  --secondary: #d4d4d8;
+  --surface: #05090c;
+  --accent: #67e8f9;
+  --line: rgb(103 232 249 / 25%);
   --state: #d4d4d8;
   position: relative;
   container-type: size;
   width: 100%;
   height: 100%;
   overflow: hidden;
-  color: #fff;
+  color: white;
   font-family: Inter, system-ui, sans-serif;
   pointer-events: none;
-}
-.camera,
-.deck,
-.film-top {
-  font-size: clamp(6px, 1.67cqh, 24px);
-}
-.deck,
-.film-top {
-  position: absolute;
-  display: flex;
-  align-items: stretch;
-  background-color: var(--surface);
-}
-.deck {
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: min(270px, 25cqh);
-  overflow: hidden;
-  border-top: 1px solid var(--line);
-}
-.identity,
-.headline,
-.telemetry {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.35em;
-  padding: 0.7em 1.35em;
-}
-.identity {
-  border-right: 1px solid var(--line);
-}
-.brand {
-  font-weight: 650;
-}
-.channel,
-.brand {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .composition[data-tone='live'] {
   --state: #86efac;
@@ -135,9 +120,58 @@ defineProps<{
 .composition[data-tone='error'] {
   --state: #fca5a5;
 }
+.signal,
+.deck {
+  position: absolute;
+  display: flex;
+  min-width: 0;
+  background: var(--surface);
+  font-size: clamp(5px, 1.8cqh, 24px);
+}
+.signal {
+  inset: 0 0 auto;
+  align-items: stretch;
+  height: min(135px, 12.5cqh);
+  line-height: 1.15;
+  border-bottom: 1px solid var(--line);
+}
+.signal-label,
+.session,
+.headline,
+.telemetry {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.3em;
+  padding: 0.45em 1.2em;
+}
+.signal-label + .signal-label,
+.session,
+.telemetry {
+  border-left: 1px solid var(--line);
+}
+.label,
+.news-label,
+.status,
+.time,
+.detection,
+.news-domain {
+  font-family: ui-monospace, monospace;
+}
+.label,
+.news-label,
+.status {
+  font-size: 0.82em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.label,
+.news-label {
+  color: var(--accent);
+}
 .status {
   color: var(--state);
-  font-weight: 650;
   white-space: nowrap;
 }
 .status::before {
@@ -150,92 +184,118 @@ defineProps<{
   vertical-align: 0.05em;
   content: '';
 }
-.time {
-  font-family: ui-monospace, monospace;
-  font-variant-numeric: tabular-nums;
+.time,
+.detection,
+.news-domain {
+  color: #cbd5e1;
+}
+.signal strong,
+.label,
+.detection {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.deck {
+  inset: auto 0 0;
+  height: min(135px, 12.5cqh);
+  overflow: hidden;
+  border-top: 1px solid var(--line);
 }
 .headline {
-  flex: 1;
-}
-.headline span,
-.telemetry > span {
-  overflow: hidden;
-  color: var(--secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.headline strong {
-  overflow: hidden;
-  font-size: 1.55em;
-  line-height: 1.12;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex: 1.7;
 }
 .telemetry {
-  width: 27%;
-  border-left: 1px solid var(--line);
+  flex: 1;
 }
-.telemetry strong {
-  overflow: hidden;
-  font-size: 1.15em;
-  text-overflow: ellipsis;
+.news-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75em;
   white-space: nowrap;
 }
-.film-top {
-  inset: 0 0 auto;
-  align-items: center;
-  gap: 1.5em;
-  height: min(135px, 12.5cqh);
-  padding-inline: 4.44cqh;
-  border-bottom: 1px solid var(--line);
+.city {
+  overflow: hidden;
+  padding: 0.1em 0.45em;
+  border: 1px solid var(--line);
+  color: white;
+  text-overflow: ellipsis;
 }
-.film-top .channel {
-  flex: 1;
-  color: var(--secondary);
+.deck strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1.15em;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.headline strong {
+  font-size: 1.45em;
+}
+.detection,
+.news-domain,
+.signal .time {
+  font-size: 0.8em;
+}
+.tarja-inferior .panels {
+  position: absolute;
+  inset: auto 0 0;
+  height: min(270px, 25cqh);
+  display: grid;
+  grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.tarja-inferior .signal,
+.tarja-inferior .deck {
+  position: static;
+  height: auto;
 }
 .tarja-inferior .deck {
-  font-size: clamp(7px, 2.15cqh, 28px);
+  border-top: 0;
+  font-size: clamp(6px, 2cqh, 26px);
 }
-.tarja-inferior .headline strong {
-  font-size: 1.85em;
-}
-.cinema .deck {
-  height: min(135px, 12.5cqh);
-}
-.handcam .camera,
+.handcam .signal,
 .handcam .deck {
-  right: 4.27cqh;
-  left: auto;
-  width: min(50cqh, 40cqw);
+  border: 1px solid var(--line);
 }
-.handcam .camera {
+.handcam .signal {
+  inset: 4cqh auto auto 4cqh;
+  width: max-content;
+  max-width: 72cqw;
+  height: 9cqh;
+}
+.handcam .deck {
+  inset: auto auto 4cqh 4cqh;
+  width: 53cqw;
+  height: auto;
+  min-height: 12.5cqh;
+}
+.camera {
   position: absolute;
+  right: 4.27cqh;
   bottom: 16cqh;
+  width: min(50cqh, 40cqw);
   aspect-ratio: 16 / 9;
-  border: 1px solid #a1a1aa;
-}
-.handcam .deck {
-  bottom: 4.27cqh;
-  flex-direction: column;
-  height: 11.73cqh;
-  font-size: clamp(6px, 1.32cqh, 18px);
-}
-.handcam .identity {
-  min-height: 32%;
-  flex-direction: row;
-  align-items: center;
-  border-right: 0;
-  border-bottom: 1px solid var(--line);
-  padding-block: 0.3em;
-}
-.handcam .brand {
-  flex: 1;
-}
-.handcam .headline {
-  padding-block: 0;
-}
-.handcam .headline strong {
-  font-size: 1.24em;
+  background:
+    linear-gradient(var(--accent), var(--accent)) top left,
+    linear-gradient(var(--accent), var(--accent)) top right,
+    linear-gradient(var(--accent), var(--accent)) bottom left,
+    linear-gradient(var(--accent), var(--accent)) bottom right,
+    linear-gradient(var(--accent), var(--accent)) top left,
+    linear-gradient(var(--accent), var(--accent)) top right,
+    linear-gradient(var(--accent), var(--accent)) bottom left,
+    linear-gradient(var(--accent), var(--accent)) bottom right;
+  background-repeat: no-repeat;
+  background-size:
+    1.6cqh 2px,
+    1.6cqh 2px,
+    1.6cqh 2px,
+    1.6cqh 2px,
+    2px 1.6cqh,
+    2px 1.6cqh,
+    2px 1.6cqh,
+    2px 1.6cqh;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 </style>

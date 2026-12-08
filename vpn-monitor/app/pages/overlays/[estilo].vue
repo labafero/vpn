@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components, ClipSubmissionList } from '@vpn/contracts'
+import type { Database } from '@vpn/database'
 import { isObsLayout, obsLayouts } from '~/utils/obs-layouts'
 
 definePageMeta({
@@ -7,6 +8,12 @@ definePageMeta({
   validate: (route) => isObsLayout(route.params.estilo)
 })
 const route = useRoute()
+const supabase = useSupabaseClient<Database>()
+const articles = shallowRef<
+  Pick<Database['public']['Tables']['posts']['Row'], 'id' | 'title' | 'cidade'>[]
+>([])
+const articleIndex = ref(0)
+const article = computed(() => articles.value[articleIndex.value])
 const model = computed(() => (isObsLayout(route.params.estilo) ? route.params.estilo : 'handcam'))
 useHead({
   title: () => `${obsLayouts[model.value].label} · VPN Sentry`,
@@ -23,6 +30,10 @@ const connection = ref<'pending' | 'error'>('pending')
 const status = ref('Conectando')
 const now = ref(0)
 const key = ref('')
+const clock = computed(() => {
+  if (now.value) return `${new Date(now.value).toISOString().slice(11, 19)} UTC`
+  return undefined
+})
 const selected = computed(() => feed.value?.sessions.items.find((item) => !item.endedAt))
 const live = computed(() => Boolean(selected.value && feed.value?.channel.monitoringEnabled))
 const latestClip = computed(() => feed.value?.clips.items[0])
@@ -52,19 +63,10 @@ const sourceLabels = {
   captions: 'Legendas Twitch',
   openai: 'OpenAI'
 } as const
-const activity = computed(() => {
-  const detection = latestClip.value?.detections[0]
-  if (detection && Math.floor(now.value / 7000) % 2 === 0) {
-    return {
-      label: 'Gatilho detectado',
-      source: sourceLabels[detection.source],
-      text: detection.phrase,
-      time: formatTime(detection.startMs)
-    }
-  }
-  if (latestClip.value)
-    return { label: 'Último clipe', text: latestClip.value.title || latestClip.value.clipId }
-  return undefined
+const detection = computed(() => {
+  const item = latestClip.value?.detections[0]
+  if (!item) return undefined
+  return { text: item.phrase, source: sourceLabels[item.source], time: formatTime(item.startMs) }
 })
 const dataMode = computed(() => route.query.dados === '1')
 const records = shallowRef<{ sessions?: OverlayFeed['sessions']; clips?: ClipSubmissionList }>({})
@@ -72,7 +74,34 @@ const pageError = ref(false)
 const paging = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
 let refresh: ReturnType<typeof setTimeout> | undefined
+let newsRefresh: ReturnType<typeof setTimeout> | undefined
+let rotation: ReturnType<typeof setInterval> | undefined
+const newsRequest = new AbortController()
 let active = false
+
+async function updateNews() {
+  try {
+    const { data } = await supabase
+      .from('posts')
+      .select('id,title,cidade')
+      .lte('published_at', new Date().toISOString())
+      .order('published_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(12)
+      .abortSignal(newsRequest.signal)
+    if (!active || !data) return
+    const currentId = article.value?.id
+    articleIndex.value = Math.max(
+      0,
+      data.findIndex((post) => post.id === currentId)
+    )
+    articles.value = data
+  } catch {
+    // Keep the last headlines while the editorial feed reconnects.
+  } finally {
+    if (active) newsRefresh = setTimeout(() => void updateNews(), 60000)
+  }
+}
 
 async function update() {
   try {
@@ -139,12 +168,20 @@ onMounted(() => {
   timer = setInterval(() => {
     now.value = Date.now()
   }, 1000)
+  rotation = setInterval(() => {
+    if (articles.value.length > 1)
+      articleIndex.value = (articleIndex.value + 1) % articles.value.length
+  }, 8000)
+  void updateNews()
   void update()
 })
 onUnmounted(() => {
   active = false
   clearInterval(timer)
   clearTimeout(refresh)
+  clearTimeout(newsRefresh)
+  clearInterval(rotation)
+  newsRequest.abort()
 })
 </script>
 
@@ -155,10 +192,13 @@ onUnmounted(() => {
       :channel="feed?.channel.login || 'VPN Monitor'"
       :status="displayStatus.label"
       :tone="displayStatus.tone"
-      :title="selected?.title || latestClip?.title || 'VPN Monitor'"
-      :category="selected?.category || ''"
+      :title="live ? selected?.title || '' : ''"
+      :category="live ? selected?.category || '' : ''"
       :elapsed="elapsed"
-      :activity="activity"
+      :clock="clock"
+      :clip="latestClip?.title || latestClip?.clipId"
+      :detection="detection"
+      :article="article"
     />
     <aside
       v-if="dataMode && feed"

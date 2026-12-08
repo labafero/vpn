@@ -102,8 +102,9 @@ evidências.
 ### Fontes OBS do Monitor
 
 A emissão autenticada da chave OBS pelo dono permite leitura do feed do canal
-enquanto o vínculo Twitch usado na emissão estiver ativo. O Sentry guarda um hash por canal em
-`private.obs_overlay_keys`, substituído a cada emissão e removido na revogação
-ou na exclusão do canal. A validade é de 90 dias. O feed revalida a chave no
-Sentry, usa projeções de leitura já existentes e retorna dados sem cache.
+enquanto o vínculo Twitch usado na emissão estiver ativo. O Sentry guarda o
+hash e uma cópia cifrada da chave por canal em `private.obs_overlay_keys`.
+Somente o dono autenticado pode recuperar a chave. Ela permanece válida até
+substituição, revogação, exclusão ou reconexão do canal. O feed revalida a chave
+no Sentry, usa projeções de leitura já existentes e retorna dados sem cache.
 Credenciais de provedores e operações de escrita permanecem fora desse acesso.

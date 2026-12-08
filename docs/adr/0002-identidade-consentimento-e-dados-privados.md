@@ -16,7 +16,9 @@ e permissões diferentes.
 - A autenticação VPN central fornece a sessão entre os apps; APIs privadas
   validam a sessão no servidor.
 - O dono pode emitir uma chave OBS de leitura para seu canal. Ela autoriza
-  somente o feed dos overlays e pode ser substituída ou revogada no Monitor.
+  somente o feed dos overlays e permanece válida até substituição, revogação
+  ou reconexão do canal. O Sentry verifica a chave pelo hash e mantém uma cópia
+  cifrada no schema privado para reexibição ao dono autenticado no Monitor.
 - Nunca usar `user_metadata` para promover ou autorizar usuários.
 - Consentimentos são versionados e separados por finalidade. Revogação bloqueia
   imediatamente operações posteriores e cancela trabalho pendente aplicável.

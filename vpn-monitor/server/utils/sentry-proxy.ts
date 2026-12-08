@@ -13,7 +13,7 @@ export function allowSentryRequest(
     'provider-connections/twitch/callback': ['GET']
   }
   const dynamic: Record<string, string[]> = {
-    'overlays/[uuid]': ['POST', 'DELETE'],
+    'overlays/[uuid]': ['GET', 'POST', 'PUT', 'DELETE'],
     'channels/[uuid]/monitoring': ['PATCH'],
     'channels/[uuid]/clip-consent': ['GET', 'PATCH'],
     'channels/[uuid]/clips': ['GET', 'POST'],
