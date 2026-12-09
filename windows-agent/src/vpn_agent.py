@@ -47,11 +47,24 @@ def phrase_occurrences(segment, phrases):
     occurrences = []
     for phrase in phrases:
         expected = normalize(phrase).split()
-        count = len(expected)
-        if count:
-            for index in range(len(words) - count + 1):
-                if words[index:index + count] == expected:
-                    occurrences.append((phrase, tokens[index][1], tokens[index + count - 1][2]))
+        if not expected:
+            continue
+        for start in range(len(words) - len(expected) + 1):
+            cursor = start
+            for word in expected:
+                if words[cursor:cursor + 1] == [word]:
+                    cursor += 1
+                elif (
+                    len(word) >= 3
+                    and word.isascii()
+                    and word.isalpha()
+                    and words[cursor:cursor + len(word)] == list(word)
+                ):
+                    cursor += len(word)
+                else:
+                    break
+            else:
+                occurrences.append((phrase, tokens[start][1], tokens[cursor - 1][2]))
     return sorted(occurrences, key=lambda match: match[1])
 
 
@@ -390,9 +403,13 @@ def main() -> int:
     print(f"Capturando {sources}; Ctrl+C encerra. Áudio fica local.", flush=True)
     sample_rate = SAMPLE_RATE
     started = time.monotonic()
+    hotwords = ", ".join(phrases)
+
     def transcribe(block):
         audio, timestamp = block
-        segments, _ = model.transcribe(audio, language=args.language, vad_filter=True, beam_size=1, word_timestamps=True)
+        segments, _ = model.transcribe(
+            audio, language=args.language, vad_filter=True, beam_size=1, word_timestamps=True, hotwords=hotwords
+        )
         for segment in segments:
             emit_segment(segment, args, phrases, phrase_records, session, started, timestamp, audio=audio)
 

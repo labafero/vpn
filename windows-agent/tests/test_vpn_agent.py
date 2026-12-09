@@ -18,6 +18,16 @@ from vpn_agent_state import forget_session, load_session, open_vpn_request, save
 
 
 class PhraseMatchingTests(unittest.TestCase):
+    def test_spelled_initialism_matches_with_word_timestamps(self):
+        from vpn_agent import phrase_occurrences
+
+        words = [
+            SimpleNamespace(word=text, start=float(index), end=float(index + 1))
+            for index, text in enumerate(("Q,", " A,", " P,", " Central.", " X,", " A,", " P,", " Central."))
+        ]
+        segment = SimpleNamespace(text="Q, A, P, Central. X, A, P, Central.", words=words)
+        self.assertEqual(phrase_occurrences(segment, ["qap central"]), [("qap central", 0.0, 4.0)])
+
     def test_output_keeps_reading_when_microphone_is_waiting(self):
         import numpy as np
         from vpn_agent import capture_devices
