@@ -16,16 +16,27 @@ const messages = {
   503: ['SERVICE_UNAVAILABLE', 'Serviço temporariamente indisponível. Tente novamente.']
 } as const
 
+const clipVodErrors = {
+  CLIP_VOD_UNAVAILABLE: 'O VOD da transmissão atual ainda não está disponível na Twitch.',
+  CLIP_VOD_RANGE_UNAVAILABLE: 'O trecho solicitado ainda não está disponível no VOD da Twitch.',
+  CLIP_VOD_METADATA_MISMATCH: 'A Twitch retornou um clip fora do trecho solicitado.'
+} as const
+
 export class FoundationError extends Error {
-  constructor(public statusCode: 400 | 401 | 403 | 404 | 409 | 410 | 429 | 503) {
-    super(messages[statusCode][1])
+  constructor(
+    public statusCode: 400 | 401 | 403 | 404 | 409 | 410 | 429 | 503,
+    public code?: keyof typeof clipVodErrors
+  ) {
+    super(code ? clipVodErrors[code] : messages[statusCode][1])
   }
 }
 
 export function toApiError(error: unknown, requestId: string): ApiError {
   const status = error instanceof FoundationError ? error.statusCode : 503
   const [code, message] = messages[status]
-  return { code, message, requestId }
+  return error instanceof FoundationError && error.code
+    ? { code: error.code, message: error.message, requestId }
+    : { code, message, requestId }
 }
 
 export async function privateResponse<T>(

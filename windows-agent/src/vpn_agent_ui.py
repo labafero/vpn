@@ -540,7 +540,12 @@ def _launch_ui() -> int:
                 if event.get("localOnly"):
                     result, style = "Somente local", "Muted.TLabel"
                 elif "clipError" in event:
-                    result, style = "Falha na criação", "Error.TLabel"
+                    result = {
+                        "CLIP_VOD_UNAVAILABLE": "VOD indisponível",
+                        "CLIP_VOD_RANGE_UNAVAILABLE": "Trecho indisponível no VOD",
+                        "CLIP_VOD_METADATA_MISMATCH": "Recorte divergente no VOD",
+                    }.get(event.get("clipErrorCode"), "Falha na criação")
+                    style = "Error.TLabel"
                 elif event.get("clip"):
                     result, style = "Criado", "Success.TLabel"
                 else:

@@ -575,6 +575,11 @@ export interface components {
             url: string;
         };
         LocalClipTriggerRequest: {
+            /**
+             * Format: date-time
+             * @description Fim da captura do segmento em UTC. Agentes legados podem omitir o campo.
+             */
+            segmentCapturedAt?: string;
             segmentDurationSeconds: number;
             detections: {
                 /** Format: uuid */
@@ -1523,7 +1528,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description Twitch indisponível ou clip ainda não disponível */
+            /** @description Twitch ou clip indisponível. CLIP_VOD_UNAVAILABLE indica ausência do VOD atual, CLIP_VOD_RANGE_UNAVAILABLE indica que o VOD ainda não cobre o trecho, e CLIP_VOD_METADATA_MISMATCH indica divergência no clip retornado. */
             503: {
                 headers: {
                     [name: string]: unknown;

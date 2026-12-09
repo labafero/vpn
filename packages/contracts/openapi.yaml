@@ -538,7 +538,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ApiError' }
         '503':
-          description: Twitch indisponível ou clip ainda não disponível
+          description: >-
+            Twitch ou clip indisponível. CLIP_VOD_UNAVAILABLE indica ausência do VOD atual,
+            CLIP_VOD_RANGE_UNAVAILABLE indica que o VOD ainda não cobre o trecho,
+            e CLIP_VOD_METADATA_MISMATCH indica divergência no clip retornado.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ApiError' }
@@ -1169,6 +1172,11 @@ components:
       additionalProperties: false
       required: [segmentDurationSeconds, detections]
       properties:
+        segmentCapturedAt:
+          type: string
+          format: date-time
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|\+00:00)$'
+          description: Fim da captura do segmento em UTC. Agentes legados podem omitir o campo.
         segmentDurationSeconds: { type: number, minimum: 2, maximum: 30 }
         detections:
           type: array

@@ -33,8 +33,15 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
 - O agente Windows opcional captura o loopback do áudio do jogo e pode capturar
   também o microfone como entrada separada; as fontes são misturadas localmente.
   Ele transcreve com Whisper local e solicita clips Twitch para frases
-  configuradas. A detecção mostra origem `Whisper local`; áudio e transcrição
-  integral não são enviados à VPN.
+  configuradas. Nos pedidos que incluem o horário do fim da captura, o Sentry
+  solicita um recorte do VOD da transmissão atual com margens de 10 segundos
+  antes da primeira detecção e 5 segundos depois da última, respeitando o início
+  da transmissão. O recorte usa o horário de início da live informado pela
+  Twitch e pode variar alguns segundos. Se o VOD ainda não estiver disponível
+  ou não cobrir o trecho, o pedido informa a falha sem agendar nova tentativa.
+  A detecção mostra origem `Whisper local` e timestamps relativos ao início
+  do clip. O link aponta para o VOD selecionado, usando o início informado
+  pela Twitch quando disponível. Áudio e transcrição integral ficam no agente.
 - O agente lembra os dispositivos e o modelo Whisper escolhidos. Na conta
   Windows atual, o usuário pode optar por lembrar a autorização de captura
   local e a conexão VPN protegida pelo sistema. A captura começa somente após

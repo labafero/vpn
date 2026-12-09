@@ -18,6 +18,30 @@ from vpn_agent_state import forget_session, load_session, open_vpn_request, save
 
 
 class PhraseMatchingTests(unittest.TestCase):
+    def test_whisper_pipe_preserves_words_and_timing_without_logging_transcript(self):
+        from struct import pack
+        import numpy as np
+        from vpn_agent_whisper import serve_requests
+
+        samples = np.array([0.25, -0.5], dtype="<f4")
+        request = io.BytesIO(pack("<I", samples.nbytes) + samples.tobytes())
+        response = io.BytesIO()
+
+        def decode(audio):
+            np.testing.assert_array_equal(audio, samples)
+            return iter([
+                SimpleNamespace(
+                    text=" QAP central.", start=0.1, end=1.1,
+                    words=[SimpleNamespace(word=" QAP", start=0.1, end=0.4)],
+                )
+            ])
+
+        serve_requests(request, response, decode)
+        lines = response.getvalue().splitlines()
+        self.assertEqual(lines[0], b"READY")
+        result = json.loads(lines[1])
+        self.assertEqual(result[0]["words"], [{"word": " QAP", "start": 0.1, "end": 0.4}])
+
     def test_spelled_initialism_matches_with_word_timestamps(self):
         from vpn_agent import phrase_occurrences
 
@@ -188,9 +212,12 @@ class AgentUiTests(unittest.TestCase):
         args = SimpleNamespace(channel_id="channel", local_only=False, segment_seconds=8, sentry_url="https://sentry.example")
         segment = SimpleNamespace(text="qap central", start=1.0, end=2.0)
 
-        def fail_clip(*_args, **_kwargs):
+        def fail_clip(*_args, **kwargs):
             event = json.loads(output.getvalue())
             self.assertEqual(event, {"type": "trigger_matched", "phrases": ["qap central"]})
+            request = json.loads(kwargs["data"])
+            self.assertEqual(request["segmentCapturedAt"], "2026-01-01T00:00:00+00:00")
+            self.assertEqual(request["detections"][0]["segmentStartSeconds"], 1.0)
             raise OSError("clip indisponível")
 
         with (
@@ -203,6 +230,20 @@ class AgentUiTests(unittest.TestCase):
                 {}, 0, ("2026-01-01T00:00:00+00:00", 8),
             )
         self.assertEqual(json.loads(output.getvalue().splitlines()[-1])["clipError"], "clip indisponível")
+
+    def test_unavailable_vod_keeps_its_status_in_the_detection_event(self):
+        from vpn_agent import emit_segment
+
+        args = SimpleNamespace(channel_id="channel", local_only=False, segment_seconds=8, sentry_url="https://sentry.example")
+        segment = SimpleNamespace(text="qap central", start=1.0, end=2.0)
+        unavailable = HTTPError(
+            "https://sentry.example", 503, "Unavailable", {},
+            io.BytesIO(b'{"code":"CLIP_VOD_RANGE_UNAVAILABLE"}'),
+        )
+        output = io.StringIO()
+        with patch("vpn_agent.open_vpn_request", side_effect=unavailable), redirect_stdout(output):
+            emit_segment(segment, args, ["qap central"], [], {}, 0, ("2026-01-01T00:00:00+00:00", 8))
+        self.assertEqual(json.loads(output.getvalue().splitlines()[-1])["clipErrorCode"], "CLIP_VOD_RANGE_UNAVAILABLE")
 
     def test_connect_button_starts_browser_pairing(self):
         class Button:

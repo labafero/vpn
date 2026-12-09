@@ -56,6 +56,9 @@ export type ClipSubmissionRecord = {
   approvedAt: string | null
   detections: ClipDetectionRecord[]
 }
+type ClipPhraseReference = { phraseId: string; phraseVersion: number }
+type LocalClipDetection = ClipPhraseReference & { startMs: number; endMs: number }
+
 export type ClipRepository = {
   existing: (
     owner: string,
@@ -82,11 +85,18 @@ export type ClipRepository = {
     metadata: ClipMetadata,
     previous: ClipAccess
   ) => Promise<{ id: string; state: string; duplicate: boolean }>
+  validateLocalEvidence: (
+    owner: string,
+    channel: string,
+    detections: ClipPhraseReference[],
+    previous: ClipAccess
+  ) => Promise<ClipAccess>
   insertLocalEvidence: (
     owner: string,
     channel: string,
     metadata: ClipMetadata,
-    detections: Array<{ phraseId: string; phraseVersion: number; startMs: number; endMs: number }>
+    detections: LocalClipDetection[],
+    previous: ClipAccess
   ) => Promise<{ id: string; state: string; duplicate: boolean }>
   list: (
     owner: string,
@@ -102,6 +112,38 @@ export type ClipRepository = {
   ) => Promise<{ approvedAt: string | null }>
 }
 export function createClipRepository(sql: postgres.Sql): ClipRepository {
+  async function readLocalAccess(
+    tx: postgres.TransactionSql,
+    owner: string,
+    channel: string,
+    previous: ClipAccess
+  ) {
+    const access = await read(tx, owner, channel)
+    requireClipAccess(access)
+    if (
+      access.connectionId !== previous.connectionId ||
+      access.broadcasterId !== previous.broadcasterId ||
+      access.consentRevision !== previous.consentRevision
+    )
+      throw new FoundationError(403)
+    return access
+  }
+
+  async function readMatchingPhrases(
+    tx: postgres.TransactionSql,
+    channel: string,
+    detections: ClipPhraseReference[]
+  ) {
+    const ids = [...new Set(detections.map((item) => item.phraseId))]
+    const phrases = await tx`SELECT id,text,version FROM private.clip_trigger_phrases
+      WHERE channel_id=${channel} AND enabled=true AND id::text=ANY(${ids})`
+    if (phrases.length !== ids.length) throw new FoundationError(403)
+    const byId = new Map(phrases.map((phrase) => [phrase.id, phrase]))
+    if (detections.some((item) => byId.get(item.phraseId)?.version !== item.phraseVersion))
+      throw new FoundationError(409)
+    return byId
+  }
+
   type ClipListFilters = { state: string | null; captureMode: string | null; title: string | null }
   function filterKey(filters: ClipListFilters) {
     return createHash('sha256').update(JSON.stringify(filters)).digest('base64url')
@@ -375,22 +417,20 @@ export function createClipRepository(sql: postgres.Sql): ClipRepository {
         if (!existing[0]) throw new FoundationError(503)
         return { id: existing[0].id, state: existing[0].state, duplicate: true }
       }),
-    insertLocalEvidence: (owner, channel, clip, detections) =>
+    validateLocalEvidence: (owner, channel, detections, previous) =>
       authorized(owner, async (tx) => {
-        const access = await read(tx, owner, channel)
-        requireClipAccess(access)
+        const access = await readLocalAccess(tx, owner, channel, previous)
+        await readMatchingPhrases(tx, channel, detections)
+        return access
+      }),
+    insertLocalEvidence: (owner, channel, clip, detections, previous) =>
+      authorized(owner, async (tx) => {
+        const access = await readLocalAccess(tx, owner, channel, previous)
         if (clip.broadcasterId !== access.broadcasterId) throw new FoundationError(403)
         const existing = await tx`SELECT id,state FROM private.clip_submissions
           WHERE channel_id=${channel} AND twitch_clip_id=${clip.id}`
         if (existing[0]) return { id: existing[0].id, state: existing[0].state, duplicate: true }
-        const phrases = await tx`SELECT id,text,version FROM private.clip_trigger_phrases
-          WHERE channel_id=${channel} AND enabled=true
-            AND id::text=ANY(${detections.map((item) => item.phraseId)})`
-        if (phrases.length !== new Set(detections.map((item) => item.phraseId)).size)
-          throw new FoundationError(403)
-        const byId = new Map(phrases.map((phrase) => [phrase.id, phrase]))
-        if (detections.some((item) => byId.get(item.phraseId)?.version !== item.phraseVersion))
-          throw new FoundationError(409)
+        const byId = await readMatchingPhrases(tx, channel, detections)
         const inserted = await tx`INSERT INTO private.clip_submissions(
           channel_id,twitch_clip_id,canonical_url,broadcaster_id,creator_id,title,video_id,
           vod_offset,created_at,duration_seconds,language,view_count,capture_mode,state,finished_at

@@ -28,7 +28,8 @@ test('production SQL isolates owners, deduplicates, cancels pending work and nev
       '_per_user_openai_transcription_credentials.sql',
       '_scheduled_clip_discovery_and_trigger_phrases.sql',
       '_clip_evidence_approval.sql',
-      '_clip_manual_retry_observability.sql'
+      '_clip_manual_retry_observability.sql',
+      '_local_whisper_clip_detections.sql'
     ]) {
       const name = readdirSync('supabase/migrations').find((name) => name.endsWith(suffix))!
       await db.exec(readFileSync(`supabase/migrations/${name}`, 'utf8'))
@@ -251,6 +252,28 @@ test('production SQL isolates owners, deduplicates, cancels pending work and nev
     const nextJob = await processing.claimNext()
     expect(nextJob).toMatchObject({ id: queued.id, clipId: 'QueuedClip' })
     await processing.cancel(nextJob!)
+    const localClip = { ...clip, id: 'VodClip', videoId: '100', vodOffset: 85 }
+    const localDetection = { phraseId: phrase.id, phraseVersion: 3, startMs: 10000, endMs: 12000 }
+    await expect(
+      repo.validateLocalEvidence(owner, channel, [localDetection], active)
+    ).resolves.toMatchObject({
+      consentRevision: active.consentRevision
+    })
+    await expect(
+      repo.validateLocalEvidence(owner, channel, [{ ...localDetection, phraseVersion: 1 }], active)
+    ).rejects.toMatchObject({ statusCode: 409 })
+    const local = await repo.insertLocalEvidence(
+      owner,
+      channel,
+      localClip,
+      [localDetection],
+      active
+    )
+    await expect(repo.detail(owner, channel, local.id)).resolves.toMatchObject({
+      videoId: '100',
+      vodOffset: 85,
+      detections: [{ ...localDetection, source: 'local_whisper' }]
+    })
     let release!: () => void
     const gate = new Promise<void>((resolve) => {
       release = resolve

@@ -22,7 +22,8 @@ export function getClipIngestionService() {
   return createClipIngestionService(
     getClipRepository(),
     (id, access) => gateway.getById(id, access),
-    (access) => gateway.createLiveClip(access)
+    (access) => gateway.createLiveClip(access),
+    gateway
   )
 }
 

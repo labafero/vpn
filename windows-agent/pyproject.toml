@@ -17,4 +17,4 @@ vpn-agent = "vpn_agent:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-py-modules = ["vpn_agent", "vpn_agent_ui", "vpn_agent_state", "vpn_agent_history"]
+py-modules = ["vpn_agent", "vpn_agent_ui", "vpn_agent_state", "vpn_agent_history", "vpn_agent_whisper"]

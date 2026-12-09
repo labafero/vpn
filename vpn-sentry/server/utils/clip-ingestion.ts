@@ -1,6 +1,6 @@
 import { FoundationError } from './api-error'
 import type { ClipAccess, ClipRepository } from './clip-repository'
-import type { ClipMetadata } from './twitch-clips'
+import type { ClipMetadata, createTwitchClipsGateway } from './twitch-clips'
 
 export function parseTwitchClipUrl(input: unknown) {
   if (typeof input !== 'string' || input.length > 2048 || /[\\\s]/.test(input))
@@ -51,11 +51,44 @@ function strictBody(body: unknown, keys: string[]): asserts body is Record<strin
   )
     throw new FoundationError(400)
 }
+function parseSegmentCapturedAt(input: unknown): number {
+  if (
+    typeof input !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|\+00:00)$/.test(input)
+  )
+    throw new FoundationError(400)
+  const timestampMs = Date.parse(input)
+  // Date.parse normalizes some invalid calendar dates, such as February 30.
+  if (
+    !Number.isFinite(timestampMs) ||
+    new Date(timestampMs).toISOString().slice(0, 19) !== input.slice(0, 19) ||
+    timestampMs > Date.now() + 5000
+  )
+    throw new FoundationError(400)
+  return timestampMs
+}
+
 export function createClipIngestionService(
   repository: ClipRepository,
   fetchClip: (id: string, access: ClipAccess) => Promise<ClipMetadata>,
-  createLiveClip?: (access: ClipAccess) => Promise<string>
+  createLiveClip?: (access: ClipAccess) => Promise<string>,
+  vodGateway?: Pick<ReturnType<typeof createTwitchClipsGateway>, 'getLiveVod' | 'createVodClip'>
 ) {
+  async function waitForClip(id: string, access: ClipAccess, vod = false) {
+    const deadline = Date.now() + 15000
+    while (true) {
+      try {
+        const metadata = await fetchClip(id, access)
+        if (metadata.broadcasterId !== access.broadcasterId) throw new FoundationError(403)
+        return metadata
+      } catch (error) {
+        if (!(error instanceof FoundationError) || error.statusCode !== 404) throw error
+        if (Date.now() >= deadline) throw vod ? new FoundationError(503) : error
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+      }
+    }
+  }
+
   const clipStates = [
     'pending_metadata',
     'pending_captions',
@@ -205,8 +238,9 @@ export function createClipIngestionService(
       return repository.insert(owner, channel, metadata, access)
     },
     async createFromLive(owner: string, channel: string, body: unknown) {
-      if (!createLiveClip) throw new FoundationError(503)
-      strictBody(body, ['detections', 'segmentDurationSeconds'])
+      strictBody(body, ['detections', 'segmentDurationSeconds', 'segmentCapturedAt'])
+      const capturedAtMs =
+        'segmentCapturedAt' in body ? parseSegmentCapturedAt(body.segmentCapturedAt) : null
       if (
         !Array.isArray(body.detections) ||
         body.detections.length < 1 ||
@@ -251,45 +285,84 @@ export function createClipIngestionService(
       })
       const access = await repository.read(owner, channel)
       requireClipAccess(access)
-      const clipId = await createLiveClip(access)
-      const deadline = Date.now() + 15000
-      while (true) {
-        try {
-          const metadata = await fetchClip(clipId, access)
-          if (metadata.broadcasterId !== access.broadcasterId) throw new FoundationError(403)
-          const publishedAfterCallMs = 5000
-          const mapped = detections.map((detection) => {
-            const clipEndMs = Math.max(0, metadata.duration * 1000 - publishedAfterCallMs)
-            const ageAtRequestMs =
-              segmentDurationSeconds * 1000 - detection.segmentEndSeconds * 1000
-            const endMs = Math.max(0, Math.min(clipEndMs, clipEndMs - ageAtRequestMs))
-            const startMs = Math.max(
-              0,
-              Math.min(
-                endMs,
-                clipEndMs -
-                  ageAtRequestMs -
-                  (detection.segmentEndSeconds - detection.segmentStartSeconds) * 1000
-              )
-            )
-            return {
-              phraseId: detection.phraseId,
-              phraseVersion: detection.phraseVersion,
-              startMs: Math.round(startMs),
-              endMs: Math.round(endMs)
-            }
-          })
-          return repository.insertLocalEvidence(owner, channel, metadata, mapped)
-        } catch (error) {
-          if (
-            !(error instanceof FoundationError) ||
-            error.statusCode !== 404 ||
-            Date.now() >= deadline
-          )
-            throw error
-          await new Promise((resolve) => setTimeout(resolve, 1000))
-        }
+      if (capturedAtMs !== null) {
+        if (!vodGateway) throw new FoundationError(503)
+        const vod = await vodGateway.getLiveVod(access)
+        const segmentStart = (capturedAtMs - vod.streamStartedAtMs) / 1000 - segmentDurationSeconds
+        const earliest =
+          segmentStart + Math.min(...detections.map((item) => item.segmentStartSeconds))
+        const latest = segmentStart + Math.max(...detections.map((item) => item.segmentEndSeconds))
+        if (earliest < 0) throw new FoundationError(400)
+
+        const endOffset = Math.max(5, Math.ceil(latest + 5))
+        const startOffset = Math.max(0, Math.floor(earliest - 10), endOffset - 60)
+        if (endOffset > vod.duration) throw new FoundationError(503, 'CLIP_VOD_RANGE_UNAVAILABLE')
+        const currentAccess = await repository.validateLocalEvidence(
+          owner,
+          channel,
+          detections,
+          access
+        )
+        const clipId = await vodGateway.createVodClip(currentAccess, {
+          vodId: vod.id,
+          endOffset,
+          duration: endOffset - startOffset,
+          title: 'Clip VPN'
+        })
+        const metadata = await waitForClip(clipId, currentAccess, true)
+        // Get Clips reports the start offset, whereas Create Clip From VOD takes the end.
+        const actualStart = metadata.vodOffset ?? endOffset - metadata.duration
+        if (
+          (metadata.videoId && metadata.videoId !== vod.id) ||
+          metadata.duration < 5 ||
+          metadata.duration > 60 ||
+          Math.abs(actualStart - startOffset) > 3 ||
+          Math.abs(actualStart + metadata.duration - endOffset) > 3 ||
+          actualStart < 0 ||
+          earliest < actualStart ||
+          latest > actualStart + metadata.duration
+        )
+          throw new FoundationError(503, 'CLIP_VOD_METADATA_MISMATCH')
+        return repository.insertLocalEvidence(
+          owner,
+          channel,
+          { ...metadata, videoId: metadata.videoId || vod.id, vodOffset: Math.round(actualStart) },
+          detections.map((detection) => ({
+            phraseId: detection.phraseId,
+            phraseVersion: detection.phraseVersion,
+            startMs: Math.round(
+              (segmentStart + detection.segmentStartSeconds - actualStart) * 1000
+            ),
+            endMs: Math.round((segmentStart + detection.segmentEndSeconds - actualStart) * 1000)
+          })),
+          currentAccess
+        )
       }
+      if (!createLiveClip) throw new FoundationError(503)
+      const clipId = await createLiveClip(access)
+      const metadata = await waitForClip(clipId, access)
+      const publishedAfterCallMs = 5000
+      const mapped = detections.map((detection) => {
+        const clipEndMs = Math.max(0, metadata.duration * 1000 - publishedAfterCallMs)
+        const ageAtRequestMs = segmentDurationSeconds * 1000 - detection.segmentEndSeconds * 1000
+        const endMs = Math.max(0, Math.min(clipEndMs, clipEndMs - ageAtRequestMs))
+        const startMs = Math.max(
+          0,
+          Math.min(
+            endMs,
+            clipEndMs -
+              ageAtRequestMs -
+              (detection.segmentEndSeconds - detection.segmentStartSeconds) * 1000
+          )
+        )
+        return {
+          phraseId: detection.phraseId,
+          phraseVersion: detection.phraseVersion,
+          startMs: Math.round(startMs),
+          endMs: Math.round(endMs)
+        }
+      })
+      return repository.insertLocalEvidence(owner, channel, metadata, mapped, access)
     }
   }
 }

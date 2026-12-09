@@ -15,6 +15,17 @@ export type ClipMetadata = {
   viewCount: number
 }
 
+export type LiveVod = { id: string; streamStartedAtMs: number; duration: number }
+export type VodClipRange = { vodId: string; endOffset: number; duration: number; title: string }
+
+function parseVideoDuration(value: unknown) {
+  const match = typeof value === 'string' && /^(?:(\d+)h)?(?:(\d+)m)?(\d+)s$/.exec(value)
+  if (!match) throw new FoundationError(503)
+  const duration = Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3])
+  if (!Number.isSafeInteger(duration)) throw new FoundationError(503)
+  return duration
+}
+
 function parseClip(r: Record<string, unknown>): ClipMetadata {
   if (
     typeof r.id !== 'string' ||
@@ -64,7 +75,7 @@ export function createTwitchClipsGateway(
   config: { clientId: string; encryptionKey: string; keyVersion: string },
   fetcher = fetch
 ) {
-  async function request(path: string, access: ClipAccess) {
+  async function request(path: string, access: ClipAccess, method = 'GET') {
     if (!access.credential || !config.clientId) throw new FoundationError(503)
     const token = decryptTokens(
       access.credential,
@@ -73,6 +84,7 @@ export function createTwitchClipsGateway(
     ).accessToken
     try {
       const response = await fetcher(`https://api.twitch.tv/helix/${path}`, {
+        method,
         headers: { Authorization: `Bearer ${token}`, 'Client-Id': config.clientId },
         signal: AbortSignal.timeout(10000),
         redirect: 'error'
@@ -88,36 +100,84 @@ export function createTwitchClipsGateway(
       throw error instanceof FoundationError ? error : new FoundationError(503)
     }
   }
+  async function createClip(path: string, access: ClipAccess) {
+    const body = await request(path, access, 'POST')
+    const id = (body.data[0] as { id?: unknown } | undefined)?.id
+    if (body.data.length !== 1 || typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id))
+      throw new FoundationError(503)
+    return id
+  }
   return {
+    async getLiveVod(access: ClipAccess): Promise<LiveVod> {
+      const streams = await request(
+        `streams?user_id=${encodeURIComponent(access.broadcasterId)}`,
+        access
+      )
+      if (!streams.data.length) throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE')
+      const stream = streams.data[0] as Record<string, unknown> | null
+      const startedAt = typeof stream?.started_at === 'string' ? Date.parse(stream.started_at) : NaN
+      if (
+        streams.data.length !== 1 ||
+        typeof stream?.id !== 'string' ||
+        !/^\d+$/.test(stream.id) ||
+        stream.user_id !== access.broadcasterId ||
+        stream.type !== 'live' ||
+        !Number.isFinite(startedAt)
+      )
+        throw new FoundationError(503)
+
+      const params = new URLSearchParams({
+        user_id: access.broadcasterId,
+        type: 'archive',
+        sort: 'time'
+      })
+      const videos = await request(`videos?${params}`, access)
+      const video = (videos.data as (Record<string, unknown> | null)[]).find(
+        (item) =>
+          item !== null &&
+          item.stream_id === stream.id &&
+          item.user_id === access.broadcasterId &&
+          item.type === 'archive'
+      )
+      if (!video) throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE')
+      if (typeof video.id !== 'string' || !/^\d+$/.test(video.id)) throw new FoundationError(503)
+      return {
+        id: video.id,
+        streamStartedAtMs: startedAt,
+        duration: parseVideoDuration(video.duration)
+      }
+    },
+    async createVodClip(access: ClipAccess, range: VodClipRange) {
+      if (!access.credential || !access.scopes.includes('channel:manage:clips'))
+        throw new FoundationError(403)
+      const params = new URLSearchParams({
+        editor_id: access.broadcasterId,
+        broadcaster_id: access.broadcasterId,
+        vod_id: range.vodId,
+        vod_offset: String(range.endOffset),
+        duration: String(range.duration),
+        title: range.title
+      })
+      try {
+        return await createClip(`videos/clips?${params}`, access)
+      } catch (error) {
+        if (error instanceof FoundationError && error.statusCode === 404)
+          throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE')
+        throw error
+      }
+    },
     async createLiveClip(access: ClipAccess): Promise<string> {
       if (!access.credential || !config.clientId || !access.scopes.includes('channel:manage:clips'))
         throw new FoundationError(403)
-      const token = decryptTokens(
-        access.credential,
-        config.encryptionKey,
-        config.keyVersion
-      ).accessToken
       try {
-        const response = await fetcher(
-          `https://api.twitch.tv/helix/clips?broadcaster_id=${encodeURIComponent(access.broadcasterId)}`,
-          {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${token}`, 'Client-Id': config.clientId },
-            signal: AbortSignal.timeout(10000),
-            redirect: 'error'
-          }
+        return await createClip(
+          `clips?broadcaster_id=${encodeURIComponent(access.broadcasterId)}`,
+          access
         )
-        if (response.status === 401 || response.status === 403) throw new FoundationError(403)
-        if (!response.ok) throw new FoundationError(503)
-        const body = await response.json()
-        if (!body || typeof body !== 'object' || !Array.isArray(body.data) || !body.data[0])
-          throw new FoundationError(503)
-        const id = (body.data[0] as { id?: unknown }).id
-        if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(id))
-          throw new FoundationError(503)
-        return id
       } catch (error) {
-        throw error instanceof FoundationError ? error : new FoundationError(503)
+        if (error instanceof FoundationError && error.statusCode === 404)
+          throw new FoundationError(503)
+        throw error
       }
     },
     async getById(id: string, access: ClipAccess): Promise<ClipMetadata> {

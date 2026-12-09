@@ -12,6 +12,7 @@ import re
 import sys
 import time
 import os
+from urllib.error import HTTPError
 from datetime import datetime, timedelta, timezone
 from math import log10
 from threading import Barrier, Event
@@ -20,6 +21,7 @@ from uuid import uuid4
 
 from vpn_agent_history import SAMPLE_RATE, encode_fragment
 from vpn_agent_state import encode_session_update, open_vpn_request, save_session
+from vpn_agent_whisper import whisper_worker
 
 
 def normalize(text: str) -> str:
@@ -214,10 +216,7 @@ def emit_segment(segment, args, phrases, phrase_records, session, started, captu
     occurrences = phrase_occurrences(segment, phrases)
     if not occurrences:
         return
-    first_occurrence = {}
-    for phrase, start, end in occurrences:
-        first_occurrence.setdefault(phrase, (start, end))
-    matches = list(first_occurrence)
+    matches = list(dict.fromkeys(phrase for phrase, _, _ in occurrences))
     create_clip = bool(args.channel_id and not args.local_only)
     detection_ids = []
     if audio is not None and os.environ.get("VPN_AGENT_UI") == "1":
@@ -246,17 +245,22 @@ def emit_segment(segment, args, phrases, phrase_records, session, started, captu
         detection["detectionIds"] = detection_ids
         detection["localOnly"] = not create_clip
     if create_clip:
-        matched_records = [row for row in phrase_records if row["text"] in matches]
+        records_by_text = {row["text"]: row for row in phrase_records}
+        matched = [(records_by_text[phrase], start, end) for phrase, start, end in occurrences if phrase in records_by_text]
+        # The contract accepts up to 10 entries. Preserve both bounds of the requested clip.
+        if len(matched) > 10:
+            matched = matched[:9] + matched[-1:]
         request_body = json.dumps({
+            "segmentCapturedAt": captured[0],
             "segmentDurationSeconds": args.segment_seconds,
             "detections": [
                 {
                     "phraseId": row["id"],
                     "phraseVersion": row["version"],
-                    "segmentStartSeconds": first_occurrence[row["text"]][0],
-                    "segmentEndSeconds": first_occurrence[row["text"]][1],
+                    "segmentStartSeconds": start,
+                    "segmentEndSeconds": end,
                 }
-                for row in matched_records
+                for row, start, end in matched
             ],
         }).encode("utf-8")
         try:
@@ -269,6 +273,17 @@ def emit_segment(segment, args, phrases, phrase_records, session, started, captu
             )
             with response:
                 detection["clip"] = json.loads(response.read())
+        except HTTPError as error:
+            detection["clipError"] = str(error)
+            with error:
+                try:
+                    code = json.load(error).get("code")
+                except (AttributeError, OSError, ValueError):
+                    code = None
+                if code in (
+                    "CLIP_VOD_UNAVAILABLE", "CLIP_VOD_RANGE_UNAVAILABLE", "CLIP_VOD_METADATA_MISMATCH"
+                ):
+                    detection["clipErrorCode"] = code
         except (OSError, ValueError) as error:
             detection["clipError"] = str(error)
     print(json.dumps(detection, ensure_ascii=False), flush=True)
@@ -363,8 +378,6 @@ def main() -> int:
 
     emit_event("active_phrases", phrases=phrases)
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
-    from faster_whisper import WhisperModel
-
     loopbacks = sc.all_microphones(include_loopback=True)
     speaker = next(
         (item for item in loopbacks if item.name == args.device and item.isloopback), None
@@ -385,11 +398,6 @@ def main() -> int:
         return 2
 
     print(
-        f"Carregando Whisper '{args.model}'. No primeiro uso, o modelo será baixado e ficará no cache local.",
-        flush=True,
-    )
-    model = WhisperModel(args.model, device="cpu", compute_type="int8", cpu_threads=args.cpu_threads)
-    print(
         "O agente vai capturar o áudio do dispositivo selecionado. "
         "O áudio e a transcrição ficam locais; frases detectadas podem solicitar clips à Twitch.",
         flush=True,
@@ -399,24 +407,25 @@ def main() -> int:
     ).strip().casefold() not in {"s", "sim"}:
         print("Captura cancelada.", flush=True)
         return 0
-    sources = speaker.name + (f" + {microphone.name}" if microphone else "")
-    print(f"Capturando {sources}; Ctrl+C encerra. Áudio fica local.", flush=True)
-    sample_rate = SAMPLE_RATE
-    started = time.monotonic()
-    hotwords = ", ".join(phrases)
-
-    def transcribe(block):
-        audio, timestamp = block
-        segments, _ = model.transcribe(
-            audio, language=args.language, vad_filter=True, beam_size=1, word_timestamps=True, hotwords=hotwords
-        )
-        for segment in segments:
-            emit_segment(segment, args, phrases, phrase_records, session, started, timestamp, audio=audio)
-
-    frames = sample_rate * args.segment_seconds
+    print(
+        f"Carregando Whisper '{args.model}'. No primeiro uso, o modelo será baixado e ficará no cache local.",
+        flush=True,
+    )
     try:
-        show_levels = os.environ.get("VPN_AGENT_UI") == "1"
-        process_audio(capture_devices(speaker, microphone, sample_rate, frames, show_levels=show_levels), transcribe)
+        with whisper_worker(args.model, args.cpu_threads, args.language, ", ".join(phrases)) as decode:
+            sources = speaker.name + (f" + {microphone.name}" if microphone else "")
+            print(f"Capturando {sources}; Ctrl+C encerra. Áudio fica local.", flush=True)
+            started = time.monotonic()
+
+            def transcribe(block):
+                audio, timestamp = block
+                for segment in decode(audio):
+                    emit_segment(segment, args, phrases, phrase_records, session, started, timestamp, audio=audio)
+
+            frames = SAMPLE_RATE * args.segment_seconds
+            show_levels = os.environ.get("VPN_AGENT_UI") == "1"
+            source = capture_devices(speaker, microphone, SAMPLE_RATE, frames, show_levels=show_levels)
+            process_audio(source, transcribe)
     except KeyboardInterrupt:
         print("Agente encerrado.", flush=True)
     return 0

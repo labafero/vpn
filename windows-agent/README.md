@@ -62,9 +62,15 @@ reproduzir trechos sem interromper o monitoramento. A janela conserva até
 Os trechos mais antigos dão lugar aos novos quando o limite é atingido. Ao
 fechar o agente, todos os trechos são descartados.
 
+Para criar clips, publique primeiro o Sentry com suporte ao horário de captura.
+O agente envia o fim do bloco em UTC, além dos tempos das frases dentro do
+bloco. O Sentry usa esses dados para pedir um recorte no VOD da live. Quando a
+Twitch ainda não disponibilizou o trecho, a detecção continua disponível no
+histórico local e nenhum clip é solicitado.
+
 O áudio da saída e do microfone é capturado por leitores independentes e
-misturado localmente em memória. Cada leitor continua capturando enquanto o
-outro dispositivo ou o Whisper processa seu bloco. Se uma fila de áudio encher,
+misturado localmente em memória. O Whisper roda em um processo local separado da
+captura e recebe os blocos por um pipe. Se uma fila de áudio encher,
 o agente descarta o bloco mais antigo e registra um aviso.
 Se o áudio do microfone já estiver dentro de uma saída virtual do Voicemeeter,
 selecione essa saída e desative a segunda fonte conforme a tela permitir. Áudio

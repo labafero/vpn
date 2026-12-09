@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 import { createClipIngestionService, parseTwitchClipUrl } from '../server/utils/clip-ingestion'
+import { FoundationError, toApiError } from '../server/utils/api-error'
 import type { ClipAccess, ClipRepository } from '../server/utils/clip-repository'
 
 let access: ClipAccess
@@ -8,6 +9,13 @@ let service: ReturnType<typeof createClipIngestionService>
 let provider: string
 let revokeDuringFetch: boolean
 let localEvidence: unknown
+let playableDuration: number
+let clipVideo: string
+let clipStart: number | null
+let clipDuration: number
+let captureMs: number
+let stalePhrase: boolean
+let vodCreations: number
 beforeEach(() => {
   access = {
     consentRevision: 'revision',
@@ -35,6 +43,13 @@ beforeEach(() => {
   provider = '123'
   revokeDuringFetch = false
   localEvidence = null
+  playableDuration = 110
+  clipVideo = '100'
+  clipStart = 84
+  clipDuration = 16
+  captureMs = Date.now() - 10000
+  stalePhrase = false
+  vodCreations = 0
   const repo: ClipRepository = {
     existing: async (_owner, _channel, id) => {
       const row = saved.get(id)
@@ -66,6 +81,10 @@ beforeEach(() => {
       saved.set(metadata.id, result)
       return { ...result, duplicate: false }
     },
+    validateLocalEvidence: async () => {
+      if (stalePhrase) throw new FoundationError(409)
+      return structuredClone(access)
+    },
     insertLocalEvidence: async (_owner, _channel, metadata, detections) => {
       if (!access.consent.manualEnabled) throw Object.assign(new Error(), { statusCode: 403 })
       localEvidence = { metadata, detections }
@@ -82,15 +101,29 @@ beforeEach(() => {
         broadcasterId: provider,
         creatorId: 'creator',
         title: 'Title',
-        videoId: '',
-        vodOffset: null,
+        videoId: id === 'VodClip' ? clipVideo : '',
+        vodOffset: id === 'VodClip' ? clipStart : null,
         createdAt: '2026-10-18T00:00:00Z',
-        duration: 12,
+        duration: id === 'VodClip' ? clipDuration : 12,
         language: 'pt',
         viewCount: 1
       }
     },
-    async () => 'LiveClip'
+    async () => 'LiveClip',
+    {
+      async getLiveVod() {
+        return {
+          id: '100',
+          streamStartedAtMs: Date.parse(timestampedTrigger().segmentCapturedAt) - 100000,
+          duration: playableDuration
+        }
+      },
+      async createVodClip(_access: ClipAccess, clip: unknown) {
+        vodCreations++
+        expect(clip).toMatchObject({ vodId: '100', endOffset: 102, duration: 17 })
+        return 'VodClip'
+      }
+    }
   )
 })
 test.each([
@@ -223,4 +256,85 @@ test('local trigger validates consent and phrase timing before clip creation', a
       ]
     })
   ).rejects.toMatchObject({ statusCode: 403 })
+})
+
+function timestampedTrigger() {
+  return {
+    segmentCapturedAt: new Date(captureMs).toISOString(),
+    segmentDurationSeconds: 8,
+    detections: [
+      {
+        phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
+        phraseVersion: 2,
+        segmentStartSeconds: 3,
+        segmentEndSeconds: 5
+      }
+    ]
+  }
+}
+
+test('timestamped local trigger saves evidence relative to the start reported by Get Clips', async () => {
+  await expect(
+    service.createFromLive('owner', 'channel', timestampedTrigger())
+  ).resolves.toMatchObject({ id: 'local-submission' })
+  expect(localEvidence).toMatchObject({
+    metadata: { id: 'VodClip', videoId: '100', vodOffset: 84 },
+    detections: [{ startMs: 11000, endMs: 13000 }]
+  })
+})
+
+test('unavailable VOD range produces an explicit error without saving live clip evidence', async () => {
+  playableDuration = 98
+  await expect(
+    service.createFromLive('owner', 'channel', timestampedTrigger())
+  ).rejects.toMatchObject({ statusCode: 503, code: 'CLIP_VOD_RANGE_UNAVAILABLE' })
+  expect(localEvidence).toBeNull()
+  expect(vodCreations).toBe(0)
+})
+
+test('a clip reported on a different VOD leaves no evidence', async () => {
+  clipVideo = '200'
+  await expect(
+    service.createFromLive('owner', 'channel', timestampedTrigger())
+  ).rejects.toMatchObject({ statusCode: 503, code: 'CLIP_VOD_METADATA_MISMATCH' })
+  expect(localEvidence).toBeNull()
+})
+
+test.each([null, '2026-02-30T12:00:00Z', '2026-10-18T00:00:00+01:00'])(
+  'timestamped local trigger rejects invalid capture time %s',
+  async (segmentCapturedAt) => {
+    await expect(
+      service.createFromLive('owner', 'channel', { ...timestampedTrigger(), segmentCapturedAt })
+    ).rejects.toMatchObject({ statusCode: 400 })
+  }
+)
+
+test('a stale trigger phrase never creates a VOD clip', async () => {
+  stalePhrase = true
+  await expect(
+    service.createFromLive('owner', 'channel', timestampedTrigger())
+  ).rejects.toMatchObject({ statusCode: 409 })
+  expect(vodCreations).toBe(0)
+  expect(localEvidence).toBeNull()
+})
+
+test('published clip without VOD coordinates keeps its archive link and inferred evidence timing', async () => {
+  clipVideo = ''
+  clipStart = null
+  clipDuration = 16.2
+  await expect(
+    service.createFromLive('owner', 'channel', timestampedTrigger())
+  ).resolves.toMatchObject({ id: 'local-submission' })
+  expect(localEvidence).toMatchObject({
+    metadata: { id: 'VodClip', videoId: '100', vodOffset: 86 },
+    detections: [{ startMs: 9200, endMs: 11200 }]
+  })
+})
+
+test('VOD availability errors preserve the stable code and message in HTTP responses', () => {
+  expect(toApiError(new FoundationError(503, 'CLIP_VOD_RANGE_UNAVAILABLE'), 'request')).toEqual({
+    code: 'CLIP_VOD_RANGE_UNAVAILABLE',
+    message: 'O trecho solicitado ainda não está disponível no VOD da Twitch.',
+    requestId: 'request'
+  })
 })
