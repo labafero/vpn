@@ -34,6 +34,27 @@ def find_phrases(text: str, phrases: Iterable[str]) -> list[str]:
     return [phrase for phrase in phrases if f" {normalize(phrase)} " in padded]
 
 
+def phrase_occurrences(segment, phrases):
+    tokens = [
+        (token, word.start, word.end)
+        for word in (getattr(segment, "words", None) or [])
+        for token in normalize(word.word).split()
+    ]
+    if not tokens:
+        return [(phrase, segment.start, segment.end) for phrase in find_phrases(segment.text, phrases)]
+
+    words = [token[0] for token in tokens]
+    occurrences = []
+    for phrase in phrases:
+        expected = normalize(phrase).split()
+        count = len(expected)
+        if count:
+            for index in range(len(words) - count + 1):
+                if words[index:index + count] == expected:
+                    occurrences.append((phrase, tokens[index][1], tokens[index + count - 1][2]))
+    return sorted(occurrences, key=lambda match: match[1])
+
+
 def to_mono(audio):
     if hasattr(audio, "ndim"):
         if audio.ndim == 2 and audio.shape[1] > 1:
@@ -177,21 +198,27 @@ def process_audio(source, transcribe):
 
 
 def emit_segment(segment, args, phrases, phrase_records, session, started, captured, *, audio=None):
-    text = segment.text.strip()
-    matches = find_phrases(text, phrases)
-    if not matches:
+    occurrences = phrase_occurrences(segment, phrases)
+    if not occurrences:
         return
+    first_occurrence = {}
+    for phrase, start, end in occurrences:
+        first_occurrence.setdefault(phrase, (start, end))
+    matches = list(first_occurrence)
     create_clip = bool(args.channel_id and not args.local_only)
-    detection_id = uuid4().hex if audio is not None and os.environ.get("VPN_AGENT_UI") == "1" else None
-    if detection_id:
-        offset = timedelta(seconds=segment.start - len(audio) / SAMPLE_RATE)
-        event_time = datetime.fromisoformat(captured[0]) + offset
-        fragment = encode_fragment(audio, segment.start, segment.end)
-        emit_event(
-            "trigger_matched", phrases=matches, detectionId=detection_id,
-            capturedAt=event_time.isoformat(), audio=b64encode(fragment).decode("ascii"),
-            localOnly=not create_clip,
-        )
+    detection_ids = []
+    if audio is not None and os.environ.get("VPN_AGENT_UI") == "1":
+        block_start = datetime.fromisoformat(captured[0]) - timedelta(seconds=len(audio) / SAMPLE_RATE)
+        for phrase, start, end in occurrences:
+            detection_id = uuid4().hex
+            detection_ids.append(detection_id)
+            event_time = block_start + timedelta(seconds=start)
+            fragment = encode_fragment(audio, start, end)
+            emit_event(
+                "trigger_matched", phrases=[phrase], detectionId=detection_id,
+                capturedAt=event_time.isoformat(), audio=b64encode(fragment).decode("ascii"),
+                localOnly=not create_clip,
+            )
     elif os.environ.get("VPN_AGENT_UI") == "1":
         emit_event("trigger_matched", phrases=matches)
     detection = {
@@ -202,8 +229,8 @@ def emit_segment(segment, args, phrases, phrase_records, session, started, captu
         "segmentStartSeconds": segment.start,
         "segmentEndSeconds": segment.end,
     }
-    if detection_id:
-        detection["detectionId"] = detection_id
+    if detection_ids:
+        detection["detectionIds"] = detection_ids
         detection["localOnly"] = not create_clip
     if create_clip:
         matched_records = [row for row in phrase_records if row["text"] in matches]
@@ -213,8 +240,8 @@ def emit_segment(segment, args, phrases, phrase_records, session, started, captu
                 {
                     "phraseId": row["id"],
                     "phraseVersion": row["version"],
-                    "segmentStartSeconds": segment.start,
-                    "segmentEndSeconds": segment.end,
+                    "segmentStartSeconds": first_occurrence[row["text"]][0],
+                    "segmentEndSeconds": first_occurrence[row["text"]][1],
                 }
                 for row in matched_records
             ],
@@ -365,7 +392,7 @@ def main() -> int:
     started = time.monotonic()
     def transcribe(block):
         audio, timestamp = block
-        segments, _ = model.transcribe(audio, language=args.language, vad_filter=True, beam_size=1)
+        segments, _ = model.transcribe(audio, language=args.language, vad_filter=True, beam_size=1, word_timestamps=True)
         for segment in segments:
             emit_segment(segment, args, phrases, phrase_records, session, started, timestamp, audio=audio)
 

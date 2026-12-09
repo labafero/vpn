@@ -56,8 +56,9 @@ captura. A autorização de clips continua sendo verificada no Monitor.
 Na aba **Monitoramento**, marque **Somente detectar** para testar as frases do
 canal pareado sem solicitar clips à Twitch. Abra **Detecções** para revisar os
 gatilhos, o resultado de cada solicitação e o tamanho do respectivo trecho WAV.
-Pare a captura antes de ouvir um trecho para evitar que o agente capte a própria
-reprodução. A janela conserva até 20 detecções e 2 MiB de áudio em memória.
+Escolha em **Ouvir em** os fones ou uma saída física fora da captura para
+reproduzir trechos sem interromper o monitoramento. A janela conserva até
+20 detecções e 2 MiB de áudio em memória.
 Os trechos mais antigos dão lugar aos novos quando o limite é atingido. Ao
 fechar o agente, todos os trechos são descartados.
 

@@ -99,6 +99,29 @@ class PhraseMatchingTests(unittest.TestCase):
 
 
 class AgentUiTests(unittest.TestCase):
+    def test_repeats_in_one_whisper_segment_create_separate_local_detections(self):
+        import numpy as np
+        from vpn_agent import emit_segment
+
+        output = io.StringIO()
+        args = SimpleNamespace(channel_id="channel", local_only=True)
+        segment = SimpleNamespace(
+            text="misericórdia, misericórdia", start=0.2, end=3.0,
+            words=[
+                SimpleNamespace(word="misericórdia,", start=0.2, end=0.8),
+                SimpleNamespace(word=" misericórdia", start=2.0, end=2.8),
+            ],
+        )
+        with patch.dict(os.environ, {"VPN_AGENT_UI": "1"}), redirect_stdout(output):
+            emit_segment(
+                segment, args, ["misericórdia"], [], {},
+                0, ("2026-01-01T00:00:08+00:00", 8), audio=np.zeros(128000, dtype=np.float32),
+            )
+        first, second, _ = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(first["capturedAt"], "2026-01-01T00:00:00.200000+00:00")
+        self.assertEqual(second["capturedAt"], "2026-01-01T00:00:02+00:00")
+        self.assertNotEqual(first["detectionId"], second["detectionId"])
+
     def test_history_evicts_oldest_audio_and_counts_wav_bytes(self):
         from vpn_agent_history import DetectionHistory
 
@@ -109,6 +132,18 @@ class AgentUiTests(unittest.TestCase):
         self.assertEqual(history.total_bytes, 4)
         history.set_clip_status("2", "Falhou")
         self.assertEqual(history.entries["2"].clip_status, "Falhou")
+
+    def test_fragment_plays_on_the_selected_speaker(self):
+        import numpy as np
+        from vpn_agent_history import encode_fragment, play_fragment
+
+        speaker = SimpleNamespace(channels=2, play=lambda samples, samplerate: played.append((samples, samplerate)))
+        played = []
+        play_fragment(speaker, encode_fragment(np.full(100, 0.25, dtype=np.float32), 0, 1))
+        samples, rate = played[0]
+        self.assertEqual(rate, 16000)
+        self.assertEqual(samples.shape, (100, 2))
+        np.testing.assert_array_equal(samples[:, 0], samples[:, 1])
 
     def test_local_only_keeps_replayable_audio_without_requesting_clip(self):
         import base64

@@ -15,7 +15,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.error
 import urllib.request
-from vpn_agent_history import DetectionHistory, MAX_FRAGMENT_BYTES, format_audio_bytes
+from vpn_agent_history import DetectionHistory, MAX_FRAGMENT_BYTES, format_audio_bytes, play_fragment
 from vpn_agent_state import (
     SESSION_FIELDS, SESSION_UPDATE_PREFIX, agent_home, decode_session_update,
     forget_session, load_preferences, load_session, open_vpn_request, save_preferences, save_session,
@@ -179,7 +179,6 @@ def configure_style(root, ttk):
 def _launch_ui() -> int:
     import tkinter as tk
     from tkinter import messagebox, ttk
-    import winsound
 
     import soundcard as sc
 
@@ -266,6 +265,7 @@ def _launch_ui() -> int:
     models = ("base", "small", "medium")
     saved_model = preferences.get("model")
     model_var = tk.StringVar(value=saved_model if saved_model in models else "small")
+    playback_output = tk.StringVar(value=preferences.get("playbackOutput", ""))
     ttk.Label(settings, text="Modelo Whisper").pack(anchor="w")
     model_box = ttk.Combobox(settings, textvariable=model_var, values=models, state="readonly", width=12)
     model_box.pack(anchor="w", pady=(2, 4))
@@ -283,6 +283,7 @@ def _launch_ui() -> int:
                 "model": model_var.get(),
                 "rememberConsent": accepted.get() and remember_consent.get(),
                 "localOnly": local_only.get(),
+                "playbackOutput": playback_output.get(),
             })
         except OSError as error:
             status.set(f"Não foi possível salvar as preferências: {error}")
@@ -375,10 +376,16 @@ def _launch_ui() -> int:
     table.pack(side="left", fill="both", expand=True)
     history_footer = ttk.Frame(history_frame)
     history_footer.pack(fill="x", pady=(10, 0))
-    playback_status = tk.StringVar(value="")
-    ttk.Label(history_footer, textvariable=playback_status, style="Status.TLabel", wraplength=390).pack(side="left")
-    play_button = ttk.Button(history_footer, text="Ouvir trecho", state="disabled")
+    playback_devices = {}
+    playback_row = ttk.Frame(history_footer)
+    playback_row.pack(fill="x")
+    ttk.Label(playback_row, text="Ouvir em", style="Status.TLabel").pack(side="left")
+    playback_picker = ttk.Combobox(playback_row, textvariable=playback_output, state="readonly")
+    playback_picker.pack(side="left", fill="x", expand=True, padx=8)
+    play_button = ttk.Button(playback_row, text="Ouvir trecho", state="disabled")
     play_button.pack(side="right")
+    playback_status = tk.StringVar(value="")
+    ttk.Label(history_footer, textvariable=playback_status, style="Status.TLabel", wraplength=490).pack(anchor="w", pady=(5, 0))
 
     def capturing():
         return process is not None and process.poll() is None
@@ -386,12 +393,14 @@ def _launch_ui() -> int:
     def update_playback_control(*_):
         keys = table.selection()
         entry = history.entries.get(keys[0]) if keys else None
-        enabled = entry and entry.audio and not (playing or capturing())
+        available = playback_output.get() in playback_devices
+        enabled = entry and entry.audio and available and not playing
         play_button.configure(state="normal" if enabled else "disabled")
         if playing:
             playback_status.set("Reproduzindo…")
-        elif capturing():
-            playback_status.set("Pare a captura para ouvir. Isso evita recapturar o trecho.")
+        elif not available:
+            playback_status.set("Escolha fones ou uma saída fora da captura do jogo." if playback_devices
+                                else "Nenhuma saída separada da captura está disponível.")
         elif not keys:
             playback_status.set("Selecione uma detecção para ouvir o trecho." if history.entries else "")
         else:
@@ -412,48 +421,70 @@ def _launch_ui() -> int:
             history_summary.set(f"{len(history.entries)} nesta sessão · {format_audio_bytes(history.total_bytes)} de áudio")
         else:
             history_summary.set("Nenhuma detecção nesta sessão")
-        update_playback_control()
-
-    def open_history():
-        refresh_history()
-        history_window.deiconify()
-        history_window.lift()
         if not table.selection() and table.get_children():
             key = table.get_children()[0]
             table.selection_set(key)
             table.focus(key)
+        update_playback_control()
+
+    def open_history():
+        refresh_playback_devices()
+        refresh_history()
+        history_window.deiconify()
+        history_window.lift()
         table.focus_set()
 
     def play_detection(*_):
         nonlocal playing
-        if playing or capturing() or not table.selection():
+        if playing or not table.selection():
             return
         entry = history.entries.get(table.selection()[0])
-        if not entry or not entry.audio:
+        speaker = playback_devices.get(playback_output.get())
+        if not entry or not entry.audio or not speaker or speaker.name == output_var.get():
             return
         playing = True
-        start_button.configure(state="disabled")
+        if not capturing():
+            start_button.configure(state="disabled")
         update_playback_control()
 
-        def finish_playback(failed):
+        def finish_playback(error):
             nonlocal playing
             playing = False
-            if session and pairing_server is None:
+            if session and pairing_server is None and not capturing():
                 start_button.configure(state="normal")
             update_playback_control()
-            if failed:
-                playback_status.set("O Windows não conseguiu reproduzir o trecho.")
+            if error:
+                playback_status.set(error)
 
         def playback():
-            failed = False
+            error = None
             try:
-                winsound.PlaySound(entry.audio, winsound.SND_MEMORY | winsound.SND_NODEFAULT)
-            except RuntimeError:
-                failed = True
-            root.after(0, lambda: finish_playback(failed))
+                play_fragment(speaker, entry.audio)
+            except (OSError, RuntimeError, ValueError) as exc:
+                error = (
+                    "Esta saída está em uso exclusivo. Escolha outra em Ouvir em."
+                    if "0x8889000a" in str(exc).lower()
+                    else "O Windows não conseguiu reproduzir o trecho nesta saída."
+                )
+            root.after(0, lambda: finish_playback(error))
 
         threading.Thread(target=playback, daemon=True).start()
 
+    def refresh_playback_devices(*_):
+        playback_devices.clear()
+        playback_devices.update((speaker.name, speaker) for speaker in sc.all_speakers() if speaker.name != output_var.get())
+        playback_picker.configure(values=tuple(playback_devices))
+        if playback_output.get() not in playback_devices:
+            default = sc.default_speaker() if playback_devices else None
+            playback_output.set(default.name if default and default.name in playback_devices else "")
+        update_playback_control()
+
+    def playback_changed(_event):
+        persist_preferences()
+        update_playback_control()
+
+    output_var.trace_add("write", refresh_playback_devices)
+    playback_picker.bind("<<ComboboxSelected>>", playback_changed)
     table.bind("<<TreeviewSelect>>", update_playback_control)
     table.bind("<Return>", play_detection)
     table.bind("<Double-1>", play_detection)
@@ -515,7 +546,8 @@ def _launch_ui() -> int:
                 else:
                     result, style = "Sem confirmação", "Muted.TLabel"
                 show_clip("Clip · " + result, style)
-                history.set_clip_status(event.get("detectionId"), result)
+                for detection_id in event.get("detectionIds", ()):
+                    history.set_clip_status(detection_id, result)
                 if history_window.winfo_viewable():
                     refresh_history()
         if "data discontinuity in recording" in line or "Um bloco antigo" in line:
@@ -789,7 +821,8 @@ def _launch_ui() -> int:
         if history_window.winfo_viewable():
             refresh_history()
         if session:
-            start_button.configure(state="normal")
+            if not playing:
+                start_button.configure(state="normal")
             status.set(
                 "Captura encerrada com erro · Veja os detalhes técnicos"
                 if code and child is not stop_requested else "Captura parada"

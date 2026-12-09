@@ -27,6 +27,15 @@ def encode_fragment(audio, start, end):
     return buffer.getvalue()
 
 
+def play_fragment(speaker, audio):
+    import numpy as np
+
+    with wave.open(BytesIO(audio), "rb") as wav:
+        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2").astype(np.float32) / 32768
+        sample_rate = wav.getframerate()
+    speaker.play(np.repeat(samples[:, None], speaker.channels, axis=1), samplerate=sample_rate)
+
+
 @dataclass
 class Detection:
     captured_at: str
