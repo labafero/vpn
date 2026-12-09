@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from base64 import b64decode
+from datetime import datetime
 import os
 import queue
 import subprocess
@@ -13,6 +15,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import urllib.error
 import urllib.request
+from vpn_agent_history import DetectionHistory, MAX_FRAGMENT_BYTES, format_audio_bytes
 from vpn_agent_state import (
     SESSION_FIELDS, SESSION_UPDATE_PREFIX, agent_home, decode_session_update,
     forget_session, load_preferences, load_session, open_vpn_request, save_preferences, save_session,
@@ -164,18 +167,26 @@ def configure_style(root, ttk):
               selectforeground=[("readonly", text)])
     style.configure("Signal.Horizontal.TProgressbar", background=cyan, troughcolor=background,
                     bordercolor=border, lightcolor=cyan, darkcolor=cyan, thickness=7)
+    style.configure("Inset.TFrame", background=panel)
+    style.configure("TNotebook", background=background, borderwidth=0, tabmargins=(0, 0, 0, 0))
+    style.configure("TNotebook.Tab", background=background, foreground=muted, padding=(14, 8))
+    style.map("TNotebook.Tab", background=[("selected", panel)], foreground=[("selected", cyan)])
+    style.configure("Treeview", background=panel, fieldbackground=panel, foreground=text, rowheight=29)
+    style.configure("Treeview.Heading", background="#17232d", foreground=text, padding=6)
+    style.map("Treeview", background=[("selected", "#225568")], foreground=[("selected", "#ffffff")])
 
 
 def _launch_ui() -> int:
     import tkinter as tk
     from tkinter import messagebox, ttk
+    import winsound
 
     import soundcard as sc
 
     root = tk.Tk()
     root.title("VPN · Transcrição local")
-    root.geometry("700x805")
-    root.minsize(580, 760)
+    root.geometry("700x565")
+    root.minsize(610, 510)
     configure_style(root, ttk)
 
     config = None
@@ -183,6 +194,8 @@ def _launch_ui() -> int:
     pairing_server = None
     process = None
     stop_requested = None
+    history = DetectionHistory()
+    playing = False
     preferences = load_preferences()
     status = tk.StringVar(value="Carregando configuração pública da VPN…")
 
@@ -191,15 +204,23 @@ def _launch_ui() -> int:
     ttk.Label(frame, text="Transcrição local", style="Title.TLabel").pack(anchor="w")
     ttk.Label(frame, textvariable=status, style="Status.TLabel", wraplength=510).pack(anchor="w", pady=(2, 12))
 
-    signal = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 10))
+    notebook = ttk.Notebook(frame)
+    notebook.pack(fill="both", expand=True)
+    monitor = ttk.Frame(notebook, padding=(0, 14, 0, 0))
+    configuration = ttk.Frame(notebook, padding=(0, 14, 0, 0))
+    notebook.add(monitor, text="Monitoramento")
+    notebook.add(configuration, text="Configuração")
+    notebook.enable_traversal()
+
+    signal = ttk.Frame(monitor, style="Panel.TFrame", padding=(16, 13))
     signal.pack(fill="x", pady=(0, 8))
     ttk.Label(signal, text="Sinal de áudio", style="Section.TLabel").pack(anchor="w")
-    bars = ttk.Frame(signal, style="Panel.TFrame")
+    bars = ttk.Frame(signal, style="Inset.TFrame")
     bars.pack(fill="x", pady=(6, 0))
     meters = {}
     for index, (source, label) in enumerate((("output", "Saída do jogo"), ("microphone", "Microfone"))):
-        pane = ttk.Frame(bars, style="Panel.TFrame", padding=(6, 4))
-        pane.grid(row=0, column=index, sticky="ew")
+        pane = ttk.Frame(bars, style="Inset.TFrame")
+        pane.grid(row=0, column=index, sticky="ew", padx=(0, 10) if index == 0 else (10, 0))
         bars.columnconfigure(index, weight=1, uniform="meters")
         ttk.Label(pane, text=label).pack(side="top", anchor="w")
         reading = tk.StringVar(value="Aguardando captura")
@@ -208,10 +229,14 @@ def _launch_ui() -> int:
         bar.pack(fill="x")
         meters[source] = (bar, reading)
 
-    detection = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 10))
+    detection = ttk.Frame(monitor, style="Panel.TFrame", padding=(16, 13))
     detection.pack(fill="x", pady=(0, 8))
     active_phrases = tk.StringVar(value="Conecte a VPN para carregar as frases.")
-    ttk.Label(detection, text="Frases-gatilho", style="Section.TLabel").pack(anchor="w")
+    detection_header = ttk.Frame(detection, style="Inset.TFrame")
+    detection_header.pack(fill="x")
+    ttk.Label(detection_header, text="Frases-gatilho", style="Section.TLabel").pack(side="left")
+    history_button = ttk.Button(detection_header, text="Detecções")
+    history_button.pack(side="right")
     ttk.Label(detection, textvariable=active_phrases, wraplength=500).pack(anchor="w", pady=(2, 7))
     last_match = tk.StringVar(value="Nenhum gatilho reconhecido nesta sessão")
     ttk.Label(detection, textvariable=last_match, style="Value.TLabel", wraplength=500).pack(anchor="w")
@@ -219,7 +244,7 @@ def _launch_ui() -> int:
     clip_label = ttk.Label(detection, textvariable=clip_status, style="Muted.TLabel", wraplength=500)
     clip_label.pack(anchor="w", pady=(2, 0))
 
-    settings = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 10))
+    settings = ttk.Frame(configuration, style="Panel.TFrame", padding=(16, 13))
     settings.pack(fill="x", pady=(0, 8))
     ttk.Label(settings, text="Configuração de captura", style="Section.TLabel").pack(anchor="w", pady=(0, 5))
 
@@ -248,6 +273,7 @@ def _launch_ui() -> int:
     remember_consent = tk.BooleanVar(value=preferences.get("rememberConsent") is True)
     accepted = tk.BooleanVar(value=remember_consent.get())
     remember_vpn = tk.BooleanVar(value=False)
+    local_only = tk.BooleanVar(value=preferences.get("localOnly") is True)
 
     def persist_preferences(*_):
         try:
@@ -256,6 +282,7 @@ def _launch_ui() -> int:
                 "microphone": mic_var.get(),
                 "model": model_var.get(),
                 "rememberConsent": accepted.get() and remember_consent.get(),
+                "localOnly": local_only.get(),
             })
         except OSError as error:
             status.set(f"Não foi possível salvar as preferências: {error}")
@@ -272,7 +299,7 @@ def _launch_ui() -> int:
 
     ttk.Checkbutton(
         settings,
-        text="Autorizo capturar áudio localmente e criar clips quando houver gatilhos.",
+        text="Autorizo a captura local e, quando habilitado, os gatilhos para clips.",
         variable=accepted,
         command=consent_changed,
     ).pack(anchor="w", pady=(4, 0))
@@ -280,11 +307,11 @@ def _launch_ui() -> int:
         settings, text="Lembrar autorização neste Windows",
         variable=remember_consent, command=consent_changed,
     ).pack(anchor="w")
-    connection = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 8))
+    connection = ttk.Frame(configuration, style="Panel.TFrame", padding=(16, 12))
     connection.pack(fill="x", pady=(0, 8))
     channel_label = tk.StringVar(value="VPN desconectada")
     ttk.Label(connection, textvariable=channel_label, style="Reading.TLabel").pack(anchor="w", pady=(0, 3))
-    connection_actions = ttk.Frame(connection, style="Panel.TFrame")
+    connection_actions = ttk.Frame(connection, style="Inset.TFrame")
     connection_actions.pack(fill="x")
     sign_in_button = ttk.Button(connection_actions, text="Conectar VPN", state="disabled")
     sign_in_button.pack(side="left")
@@ -293,8 +320,14 @@ def _launch_ui() -> int:
     remember_button = ttk.Checkbutton(connection_actions, text="Lembrar conexão VPN", variable=remember_vpn)
     remember_button.pack(side="right")
 
-    controls = ttk.Frame(frame, padding=(0, 1))
-    controls.pack(fill="x")
+    mode = ttk.Frame(monitor, style="Panel.TFrame", padding=(12, 5))
+    mode.pack(fill="x", pady=(4, 0))
+    mode_control = ttk.Checkbutton(mode, text="Somente detectar · sem solicitar clips à Twitch",
+                                   variable=local_only, command=persist_preferences)
+    mode_control.pack(anchor="w")
+
+    controls = ttk.Frame(monitor, padding=(0, 1))
+    controls.pack(side="bottom", fill="x")
     start_button = ttk.Button(controls, text="Iniciar monitoramento", style="Primary.TButton", state="disabled")
     start_button.pack(side="left")
     stop_button = ttk.Button(controls, text="Parar", state="disabled")
@@ -316,6 +349,116 @@ def _launch_ui() -> int:
     ttk.Button(controls, text="Detalhes técnicos", command=details.deiconify).pack(side="right")
     warning_status = ttk.Label(controls, textvariable=warnings_label, style="Status.TLabel")
     warning_status.pack(side="right", padx=8)
+
+    history_window = tk.Toplevel(root, background="#05090c")
+    history_window.title("VPN · Detecções")
+    history_window.geometry("700x410")
+    history_window.minsize(560, 300)
+    history_window.transient(root)
+    history_window.protocol("WM_DELETE_WINDOW", history_window.withdraw)
+    history_window.withdraw()
+    history_frame = ttk.Frame(history_window, padding=16)
+    history_frame.pack(fill="both", expand=True)
+    history_summary = tk.StringVar(value="")
+    ttk.Label(history_frame, textvariable=history_summary, style="Status.TLabel").pack(anchor="w", pady=(0, 8))
+    history_table_frame = ttk.Frame(history_frame)
+    history_table_frame.pack(fill="both", expand=True)
+    columns = ("time", "phrase", "clip", "memory")
+    table = ttk.Treeview(history_table_frame, columns=columns, show="headings", selectmode="browse")
+    for column, title, width in zip(columns, ("Horário", "Gatilho", "Clip Twitch", "Áudio"), (80, 240, 135, 100)):
+        table.heading(column, text=title)
+        table.column(column, width=width, minwidth=width if column != "phrase" else 145, stretch=column == "phrase")
+    table.column("memory", anchor="e")
+    history_scroll = ttk.Scrollbar(history_table_frame, command=table.yview)
+    table.configure(yscrollcommand=history_scroll.set)
+    history_scroll.pack(side="right", fill="y")
+    table.pack(side="left", fill="both", expand=True)
+    history_footer = ttk.Frame(history_frame)
+    history_footer.pack(fill="x", pady=(10, 0))
+    playback_status = tk.StringVar(value="")
+    ttk.Label(history_footer, textvariable=playback_status, style="Status.TLabel", wraplength=390).pack(side="left")
+    play_button = ttk.Button(history_footer, text="Ouvir trecho", state="disabled")
+    play_button.pack(side="right")
+
+    def capturing():
+        return process is not None and process.poll() is None
+
+    def update_playback_control(*_):
+        keys = table.selection()
+        entry = history.entries.get(keys[0]) if keys else None
+        enabled = entry and entry.audio and not (playing or capturing())
+        play_button.configure(state="normal" if enabled else "disabled")
+        if playing:
+            playback_status.set("Reproduzindo…")
+        elif capturing():
+            playback_status.set("Pare a captura para ouvir. Isso evita recapturar o trecho.")
+        elif not keys:
+            playback_status.set("Selecione uma detecção para ouvir o trecho." if history.entries else "")
+        else:
+            playback_status.set("" if entry and entry.audio else "Trecho indisponível")
+
+    def refresh_history():
+        for key in table.get_children():
+            if key not in history.entries:
+                table.delete(key)
+        for key, entry in history.entries.items():
+            when = datetime.fromisoformat(entry.captured_at).astimezone().strftime("%H:%M:%S")
+            values = (when, " · ".join(entry.phrases), entry.clip_status, format_audio_bytes(len(entry.audio)))
+            if table.exists(key):
+                table.item(key, values=values)
+            else:
+                table.insert("", 0, iid=key, values=values)
+        if len(history.entries):
+            history_summary.set(f"{len(history.entries)} nesta sessão · {format_audio_bytes(history.total_bytes)} de áudio")
+        else:
+            history_summary.set("Nenhuma detecção nesta sessão")
+        update_playback_control()
+
+    def open_history():
+        refresh_history()
+        history_window.deiconify()
+        history_window.lift()
+        if not table.selection() and table.get_children():
+            key = table.get_children()[0]
+            table.selection_set(key)
+            table.focus(key)
+        table.focus_set()
+
+    def play_detection(*_):
+        nonlocal playing
+        if playing or capturing() or not table.selection():
+            return
+        entry = history.entries.get(table.selection()[0])
+        if not entry or not entry.audio:
+            return
+        playing = True
+        start_button.configure(state="disabled")
+        update_playback_control()
+
+        def finish_playback(failed):
+            nonlocal playing
+            playing = False
+            if session and pairing_server is None:
+                start_button.configure(state="normal")
+            update_playback_control()
+            if failed:
+                playback_status.set("O Windows não conseguiu reproduzir o trecho.")
+
+        def playback():
+            failed = False
+            try:
+                winsound.PlaySound(entry.audio, winsound.SND_MEMORY | winsound.SND_NODEFAULT)
+            except RuntimeError:
+                failed = True
+            root.after(0, lambda: finish_playback(failed))
+
+        threading.Thread(target=playback, daemon=True).start()
+
+    table.bind("<<TreeviewSelect>>", update_playback_control)
+    table.bind("<Return>", play_detection)
+    table.bind("<Double-1>", play_detection)
+    history_button.configure(command=open_history)
+    play_button.configure(command=play_detection)
 
     def append_log(message: str):
         log.configure(state="normal")
@@ -353,15 +496,28 @@ def _launch_ui() -> int:
                 return
             if kind == "trigger_matched":
                 last_match.set("Gatilho reconhecido · " + ", ".join(event["phrases"]))
-                show_clip("Clip · Solicitação em andamento")
+                status_text = "Somente local" if event.get("localOnly") else "Em andamento"
+                show_clip("Clip · " + status_text)
+                if "detectionId" in event:
+                    encoded = event["audio"]
+                    audio = b64decode(encoded, validate=True) if len(encoded) <= 4 * ((MAX_FRAGMENT_BYTES + 2) // 3) else b""
+                    history.add(event["detectionId"], event["capturedAt"], event["phrases"], audio, status_text)
+                    if history_window.winfo_viewable():
+                        refresh_history()
                 return
             if kind == "trigger":
-                if "clipError" in event:
-                    show_clip("Clip · Falha na criação", "Error.TLabel")
+                if event.get("localOnly"):
+                    result, style = "Somente local", "Muted.TLabel"
+                elif "clipError" in event:
+                    result, style = "Falha na criação", "Error.TLabel"
                 elif event.get("clip"):
-                    show_clip("Clip · Criado", "Success.TLabel")
+                    result, style = "Criado", "Success.TLabel"
                 else:
-                    show_clip("Clip · Sem confirmação")
+                    result, style = "Sem confirmação", "Muted.TLabel"
+                show_clip("Clip · " + result, style)
+                history.set_clip_status(event.get("detectionId"), result)
+                if history_window.winfo_viewable():
+                    refresh_history()
         if "data discontinuity in recording" in line or "Um bloco antigo" in line:
             warning_count += 1
             warnings_label.set(f"Avisos de áudio · {warning_count}")
@@ -519,23 +675,29 @@ def _launch_ui() -> int:
 
     def start():
         nonlocal process, session, warning_count
+        if playing:
+            return
         if not session:
             messagebox.showerror("Canal necessário", "Conecte sua conta VPN e escolha o canal no navegador.")
+            notebook.select(configuration)
             return
         if not output_var.get():
             messagebox.showerror("Áudio necessário", "Selecione a saída de áudio do jogo.")
+            notebook.select(configuration)
             return
         if not accepted.get():
             messagebox.showerror("Consentimento necessário", "Marque o consentimento local antes de iniciar.")
+            notebook.select(configuration)
             return
         try:
             if remember_vpn.get():
                 session = load_session() or session
-            consent = clip_consent(session, save_session if remember_vpn.get() else lambda _session: None)
+            if not local_only.get():
+                consent = clip_consent(session, save_session if remember_vpn.get() else lambda _session: None)
         except (OSError, ValueError) as error:
             messagebox.showerror("Não foi possível validar o consentimento", str(error))
             return
-        if not consent.get("manualEnabled") or not consent.get("canDownload"):
+        if not local_only.get() and (not consent.get("manualEnabled") or not consent.get("canDownload")):
             messagebox.showerror(
                 "Consentimento ou Twitch pendente",
                 "Ative o consentimento para clips e confirme a conexão/permissão de clips da Twitch no Monitor.",
@@ -562,6 +724,8 @@ def _launch_ui() -> int:
         ]
         if mic_var.get() != no_separate_microphone:
             command.extend(["--microphone-device", mic_var.get()])
+        if local_only.get():
+            command.append("--local-only")
         try:
             process = subprocess.Popen(
                 command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace"
@@ -583,6 +747,8 @@ def _launch_ui() -> int:
         sign_in_button.configure(state="disabled")
         remember_button.configure(state="disabled")
         status.set("Preparando a captura e o Whisper…")
+        mode_control.configure(state="disabled")
+        update_playback_control()
 
         def read_output(child):
             session_update = None
@@ -612,12 +778,16 @@ def _launch_ui() -> int:
         elif session and session_update:
             session.update(session_update)
         stop_button.configure(state="disabled")
+        mode_control.configure(state="normal")
         sign_in_button.configure(state="normal")
         remember_button.configure(state="normal")
         show_level("output", None, "Captura parada")
         show_level("microphone", None, "Captura parada")
         for box in (output_box, mic_box, model_box):
             box.configure(state="readonly")
+        history.finish_pending()
+        if history_window.winfo_viewable():
+            refresh_history()
         if session:
             start_button.configure(state="normal")
             status.set(

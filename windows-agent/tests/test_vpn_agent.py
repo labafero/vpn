@@ -99,11 +99,48 @@ class PhraseMatchingTests(unittest.TestCase):
 
 
 class AgentUiTests(unittest.TestCase):
+    def test_history_evicts_oldest_audio_and_counts_wav_bytes(self):
+        from vpn_agent_history import DetectionHistory
+
+        history = DetectionHistory(max_entries=2, max_bytes=6)
+        history.add("1", "2026-01-01T00:00:00+00:00", ["primeira"], b"abc", "Pendente")
+        history.add("2", "2026-01-01T00:00:01+00:00", ["segunda"], b"defg", "Local")
+        self.assertEqual(list(history.entries), ["2"])
+        self.assertEqual(history.total_bytes, 4)
+        history.set_clip_status("2", "Falhou")
+        self.assertEqual(history.entries["2"].clip_status, "Falhou")
+
+    def test_local_only_keeps_replayable_audio_without_requesting_clip(self):
+        import base64
+        import wave
+        import numpy as np
+        from vpn_agent import emit_segment
+
+        output = io.StringIO()
+        args = SimpleNamespace(channel_id="channel", local_only=True)
+        segment = SimpleNamespace(text="qap central", start=1.0, end=2.0)
+        with (
+            patch.dict(os.environ, {"VPN_AGENT_UI": "1"}),
+            patch("vpn_agent.open_vpn_request") as request,
+            redirect_stdout(output),
+        ):
+            emit_segment(
+                segment, args, ["qap central"], [], {},
+                0, ("2026-01-01T00:00:08+00:00", 8), audio=np.zeros(128000, dtype=np.float32),
+            )
+        request.assert_not_called()
+        event = json.loads(output.getvalue().splitlines()[0])
+        self.assertTrue(event["localOnly"])
+        with wave.open(io.BytesIO(base64.b64decode(event["audio"])), "rb") as reader:
+            self.assertEqual(reader.getnchannels(), 1)
+            self.assertEqual(reader.getframerate(), 16000)
+            self.assertEqual(reader.getnframes(), 48000)
+
     def test_local_match_is_reported_before_a_failed_clip_request(self):
         from vpn_agent import emit_segment
 
         output = io.StringIO()
-        args = SimpleNamespace(channel_id="channel", segment_seconds=8, sentry_url="https://sentry.example")
+        args = SimpleNamespace(channel_id="channel", local_only=False, segment_seconds=8, sentry_url="https://sentry.example")
         segment = SimpleNamespace(text="qap central", start=1.0, end=2.0)
 
         def fail_clip(*_args, **_kwargs):

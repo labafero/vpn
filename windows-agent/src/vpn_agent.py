@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from base64 import b64encode
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import json
@@ -11,11 +12,13 @@ import re
 import sys
 import time
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from math import log10
 from threading import Barrier, Event
 from typing import Iterable
+from uuid import uuid4
 
+from vpn_agent_history import SAMPLE_RATE, encode_fragment
 from vpn_agent_state import encode_session_update, open_vpn_request, save_session
 
 
@@ -173,12 +176,23 @@ def process_audio(source, transcribe):
             stopping.set()
 
 
-def emit_segment(segment, args, phrases, phrase_records, session, started, captured):
+def emit_segment(segment, args, phrases, phrase_records, session, started, captured, *, audio=None):
     text = segment.text.strip()
     matches = find_phrases(text, phrases)
     if not matches:
         return
-    if os.environ.get("VPN_AGENT_UI") == "1":
+    create_clip = bool(args.channel_id and not args.local_only)
+    detection_id = uuid4().hex if audio is not None and os.environ.get("VPN_AGENT_UI") == "1" else None
+    if detection_id:
+        offset = timedelta(seconds=segment.start - len(audio) / SAMPLE_RATE)
+        event_time = datetime.fromisoformat(captured[0]) + offset
+        fragment = encode_fragment(audio, segment.start, segment.end)
+        emit_event(
+            "trigger_matched", phrases=matches, detectionId=detection_id,
+            capturedAt=event_time.isoformat(), audio=b64encode(fragment).decode("ascii"),
+            localOnly=not create_clip,
+        )
+    elif os.environ.get("VPN_AGENT_UI") == "1":
         emit_event("trigger_matched", phrases=matches)
     detection = {
         "type": "trigger",
@@ -188,7 +202,10 @@ def emit_segment(segment, args, phrases, phrase_records, session, started, captu
         "segmentStartSeconds": segment.start,
         "segmentEndSeconds": segment.end,
     }
-    if args.channel_id:
+    if detection_id:
+        detection["detectionId"] = detection_id
+        detection["localOnly"] = not create_clip
+    if create_clip:
         matched_records = [row for row in phrase_records if row["text"] in matches]
         request_body = json.dumps({
             "segmentDurationSeconds": args.segment_seconds,
@@ -242,6 +259,7 @@ def main() -> int:
     parser.add_argument("--channel-id", help="UUID do canal VPN conectado à Twitch")
     parser.add_argument("--sentry-url", help="URL base do Sentry, por exemplo https://sentry.example")
     parser.add_argument("--consent-accepted", action="store_true")
+    parser.add_argument("--local-only", action="store_true", help="Detectar frases sem solicitar clips")
     args = parser.parse_args()
 
     try:
@@ -343,13 +361,13 @@ def main() -> int:
         return 0
     sources = speaker.name + (f" + {microphone.name}" if microphone else "")
     print(f"Capturando {sources}; Ctrl+C encerra. Áudio fica local.", flush=True)
-    sample_rate = 16000
+    sample_rate = SAMPLE_RATE
     started = time.monotonic()
     def transcribe(block):
         audio, timestamp = block
         segments, _ = model.transcribe(audio, language=args.language, vad_filter=True, beam_size=1)
         for segment in segments:
-            emit_segment(segment, args, phrases, phrase_records, session, started, timestamp)
+            emit_segment(segment, args, phrases, phrase_records, session, started, timestamp, audio=audio)
 
     frames = sample_rate * args.segment_seconds
     try:

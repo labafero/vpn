@@ -53,6 +53,14 @@ a autorização interrompe a captura e revoga a autorização local. Mesmo com a
 autorização lembrada, clique em **Iniciar monitoramento** para começar a
 captura. A autorização de clips continua sendo verificada no Monitor.
 
+Na aba **Monitoramento**, marque **Somente detectar** para testar as frases do
+canal pareado sem solicitar clips à Twitch. Abra **Detecções** para revisar os
+gatilhos, o resultado de cada solicitação e o tamanho do respectivo trecho WAV.
+Pare a captura antes de ouvir um trecho para evitar que o agente capte a própria
+reprodução. A janela conserva até 20 detecções e 2 MiB de áudio em memória.
+Os trechos mais antigos dão lugar aos novos quando o limite é atingido. Ao
+fechar o agente, todos os trechos são descartados.
+
 O áudio da saída e do microfone é capturado por leitores independentes e
 misturado localmente em memória. Cada leitor continua capturando enquanto o
 outro dispositivo ou o Whisper processa seu bloco. Se uma fila de áudio encher,
