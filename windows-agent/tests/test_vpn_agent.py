@@ -1,10 +1,13 @@
 import unittest
 import io
+import json
+import os
 import sys
-from contextlib import nullcontext
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -96,6 +99,29 @@ class PhraseMatchingTests(unittest.TestCase):
 
 
 class AgentUiTests(unittest.TestCase):
+    def test_local_match_is_reported_before_a_failed_clip_request(self):
+        from vpn_agent import emit_segment
+
+        output = io.StringIO()
+        args = SimpleNamespace(channel_id="channel", segment_seconds=8, sentry_url="https://sentry.example")
+        segment = SimpleNamespace(text="qap central", start=1.0, end=2.0)
+
+        def fail_clip(*_args, **_kwargs):
+            event = json.loads(output.getvalue())
+            self.assertEqual(event, {"type": "trigger_matched", "phrases": ["qap central"]})
+            raise OSError("clip indisponível")
+
+        with (
+            patch.dict(os.environ, {"VPN_AGENT_UI": "1"}),
+            patch("vpn_agent.open_vpn_request", side_effect=fail_clip),
+            redirect_stdout(output),
+        ):
+            emit_segment(
+                segment, args, ["qap central"], [{"text": "qap central", "id": "phrase", "version": 1}],
+                {}, 0, ("2026-01-01T00:00:00+00:00", 8),
+            )
+        self.assertEqual(json.loads(output.getvalue().splitlines()[-1])["clipError"], "clip indisponível")
+
     def test_connect_button_starts_browser_pairing(self):
         class Button:
             def __init__(self):

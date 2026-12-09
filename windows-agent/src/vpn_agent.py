@@ -12,6 +12,7 @@ import sys
 import time
 import os
 from datetime import datetime, timezone
+from math import log10
 from threading import Barrier, Event
 from typing import Iterable
 
@@ -62,8 +63,12 @@ def enqueue_latest(blocks, block, overflow_message):
         blocks.put_nowait(block)
 
 
+def emit_event(event_type, **fields):
+    print(json.dumps({"type": event_type, **fields}, ensure_ascii=False), flush=True)
+
+
 @contextmanager
-def capture_devices(output, microphone, sample_rate, frames):
+def capture_devices(output, microphone, sample_rate, frames, *, show_levels=False):
     import numpy as np
 
     devices = [output, microphone] if microphone else [output]
@@ -71,8 +76,9 @@ def capture_devices(output, microphone, sample_rate, frames):
     stopping = Event()
     ready = Barrier(len(devices))
     read_size = max(1, sample_rate // 4)
+    levels = [None] * len(devices)
 
-    def record(device, blocks):
+    def record(index, device, blocks):
         try:
             with device.recorder(samplerate=sample_rate) as recorder:
                 ready.wait()
@@ -82,6 +88,9 @@ def capture_devices(output, microphone, sample_rate, frames):
                     remaining = frames
                     while remaining and not stopping.is_set():
                         audio = recorder.record(numframes=min(read_size, remaining))
+                        if show_levels and audio.size:
+                            peak = float(np.max(np.abs(audio)))
+                            levels[index] = round(min(0.0, 20 * log10(max(peak, 0.001))))
                         chunks.append(to_mono(audio))
                         remaining -= len(audio)
                     if stopping.is_set():
@@ -96,8 +105,17 @@ def capture_devices(output, microphone, sample_rate, frames):
             ready.abort()
             raise
 
-    with ThreadPoolExecutor(max_workers=len(devices)) as executor:
-        workers = [executor.submit(record, device, blocks) for device, blocks in zip(devices, streams)]
+    def publish_levels():
+        while not stopping.wait(0.25):
+            emit_event("audio_levels", output=levels[0], microphone=levels[1] if microphone else None)
+
+    with ThreadPoolExecutor(max_workers=len(devices) + int(show_levels)) as executor:
+        workers = [
+            executor.submit(record, index, device, blocks)
+            for index, (device, blocks) in enumerate(zip(devices, streams))
+        ]
+        if show_levels:
+            workers.append(executor.submit(publish_levels))
 
         def read(blocks):
             while True:
@@ -160,6 +178,8 @@ def emit_segment(segment, args, phrases, phrase_records, session, started, captu
     matches = find_phrases(text, phrases)
     if not matches:
         return
+    if os.environ.get("VPN_AGENT_UI") == "1":
+        emit_event("trigger_matched", phrases=matches)
     detection = {
         "type": "trigger",
         "phrases": matches,
@@ -283,6 +303,7 @@ def main() -> int:
     if not 2 <= args.segment_seconds <= 30:
         parser.error("--segment-seconds deve estar entre 2 e 30")
 
+    emit_event("active_phrases", phrases=phrases)
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     from faster_whisper import WhisperModel
 
@@ -332,7 +353,8 @@ def main() -> int:
 
     frames = sample_rate * args.segment_seconds
     try:
-        process_audio(capture_devices(speaker, microphone, sample_rate, frames), transcribe)
+        show_levels = os.environ.get("VPN_AGENT_UI") == "1"
+        process_audio(capture_devices(speaker, microphone, sample_rate, frames, show_levels=show_levels), transcribe)
     except KeyboardInterrupt:
         print("Agente encerrado.", flush=True)
     return 0

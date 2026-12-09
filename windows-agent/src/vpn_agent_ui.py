@@ -119,6 +119,53 @@ def launch_ui() -> int:
         return _launch_ui()
 
 
+def configure_style(root, ttk):
+    background = "#05090c"
+    panel = "#10171d"
+    border = "#34404a"
+    text = "#f4f7fa"
+    muted = "#aab8c4"
+    cyan = "#67e8f9"
+
+    root.configure(background=background)
+    root.option_add("*TCombobox*Listbox.background", panel)
+    root.option_add("*TCombobox*Listbox.foreground", text)
+    root.option_add("*TCombobox*Listbox.selectBackground", "#225568")
+    root.option_add("*TCombobox*Listbox.selectForeground", "#ffffff")
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure(".", font=("Segoe UI", 10))
+    style.configure("TFrame", background=background)
+    style.configure("Panel.TFrame", background=panel, bordercolor=border, borderwidth=1, relief="solid")
+    style.configure("TLabel", foreground=text, background=panel)
+    style.configure("Title.TLabel", foreground=text, background=background, font=("Segoe UI", 23, "bold"))
+    style.configure("Status.TLabel", foreground=muted, background=background)
+    style.configure("Section.TLabel", foreground=cyan, font=("Segoe UI", 11, "bold"))
+    style.configure("Muted.TLabel", foreground=muted)
+    style.configure("Value.TLabel", foreground=text, font=("Segoe UI", 11, "bold"))
+    style.configure("Reading.TLabel", foreground=cyan, font=("Consolas", 10))
+    style.configure("Success.TLabel", foreground="#86efac")
+    style.configure("Error.TLabel", foreground="#fca5a5")
+    style.configure("Warning.Status.TLabel", foreground="#fcd34d")
+    style.configure("TButton", background="#17232d", foreground=text, bordercolor=border, padding=(11, 6))
+    style.map("TButton", background=[("active", "#263b49")],
+              foreground=[("disabled", "#84929e")], bordercolor=[("focus", cyan)])
+    style.configure("Primary.TButton", background=cyan, foreground=background, font=("Segoe UI", 10, "bold"))
+    style.map("Primary.TButton", background=[("disabled", "#17232d"), ("active", "#a5f3fc")],
+              foreground=[("disabled", "#84929e")])
+    style.configure("TCheckbutton", background=panel, foreground=text, indicatorcolor=background,
+                    bordercolor=border, focuscolor=cyan)
+    style.map("TCheckbutton", background=[("active", panel)], foreground=[("disabled", "#84929e")],
+              indicatorcolor=[("selected", "#27788a")])
+    style.configure("TCombobox", fieldbackground=background, background=panel, foreground=text,
+                    bordercolor=border, arrowcolor=text, padding=4)
+    style.map("TCombobox", fieldbackground=[("readonly", background)], foreground=[("readonly", text)],
+              bordercolor=[("focus", cyan)], selectbackground=[("readonly", background)],
+              selectforeground=[("readonly", text)])
+    style.configure("Signal.Horizontal.TProgressbar", background=cyan, troughcolor=background,
+                    bordercolor=border, lightcolor=cyan, darkcolor=cyan, thickness=7)
+
+
 def _launch_ui() -> int:
     import tkinter as tk
     from tkinter import messagebox, ttk
@@ -127,28 +174,54 @@ def _launch_ui() -> int:
 
     root = tk.Tk()
     root.title("VPN · Transcrição local")
-    root.geometry("660x790")
-    root.minsize(540, 730)
+    root.geometry("700x805")
+    root.minsize(580, 760)
+    configure_style(root, ttk)
 
     config = None
     session = None
     pairing_server = None
     process = None
+    stop_requested = None
     preferences = load_preferences()
     status = tk.StringVar(value="Carregando configuração pública da VPN…")
 
-    frame = ttk.Frame(root, padding=24)
+    frame = ttk.Frame(root, padding=(20, 16))
     frame.pack(fill="both", expand=True)
-    ttk.Label(frame, text="Transcrição local", font=("Segoe UI", 20, "bold")).pack(anchor="w")
-    ttk.Label(
-        frame,
-        text="O áudio e a transcrição ficam neste computador. A VPN recebe somente os gatilhos e clips Twitch.",
-        wraplength=580,
-    ).pack(anchor="w", pady=(4, 18))
+    ttk.Label(frame, text="Transcrição local", style="Title.TLabel").pack(anchor="w")
+    ttk.Label(frame, textvariable=status, style="Status.TLabel", wraplength=510).pack(anchor="w", pady=(2, 12))
 
-    channel_label = tk.StringVar(value="Nenhum canal conectado")
-    ttk.Label(frame, text="Canal Twitch").pack(anchor="w", pady=(12, 0))
-    ttk.Label(frame, textvariable=channel_label).pack(anchor="w", pady=(4, 8))
+    signal = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 10))
+    signal.pack(fill="x", pady=(0, 8))
+    ttk.Label(signal, text="Sinal de áudio", style="Section.TLabel").pack(anchor="w")
+    bars = ttk.Frame(signal, style="Panel.TFrame")
+    bars.pack(fill="x", pady=(6, 0))
+    meters = {}
+    for index, (source, label) in enumerate((("output", "Saída do jogo"), ("microphone", "Microfone"))):
+        pane = ttk.Frame(bars, style="Panel.TFrame", padding=(6, 4))
+        pane.grid(row=0, column=index, sticky="ew")
+        bars.columnconfigure(index, weight=1, uniform="meters")
+        ttk.Label(pane, text=label).pack(side="top", anchor="w")
+        reading = tk.StringVar(value="Aguardando captura")
+        ttk.Label(pane, textvariable=reading, style="Reading.TLabel").pack(anchor="w", pady=(1, 2))
+        bar = ttk.Progressbar(pane, maximum=60, style="Signal.Horizontal.TProgressbar")
+        bar.pack(fill="x")
+        meters[source] = (bar, reading)
+
+    detection = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 10))
+    detection.pack(fill="x", pady=(0, 8))
+    active_phrases = tk.StringVar(value="Conecte a VPN para carregar as frases.")
+    ttk.Label(detection, text="Frases-gatilho", style="Section.TLabel").pack(anchor="w")
+    ttk.Label(detection, textvariable=active_phrases, wraplength=500).pack(anchor="w", pady=(2, 7))
+    last_match = tk.StringVar(value="Nenhum gatilho reconhecido nesta sessão")
+    ttk.Label(detection, textvariable=last_match, style="Value.TLabel", wraplength=500).pack(anchor="w")
+    clip_status = tk.StringVar(value="Clip · Aguardando gatilho")
+    clip_label = ttk.Label(detection, textvariable=clip_status, style="Muted.TLabel", wraplength=500)
+    clip_label.pack(anchor="w", pady=(2, 0))
+
+    settings = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 10))
+    settings.pack(fill="x", pady=(0, 8))
+    ttk.Label(settings, text="Configuração de captura", style="Section.TLabel").pack(anchor="w", pady=(0, 5))
 
     outputs = [device.name for device in sc.all_microphones(include_loopback=True) if device.isloopback]
     microphones = [device.name for device in sc.all_microphones(include_loopback=False)]
@@ -158,19 +231,19 @@ def _launch_ui() -> int:
     microphone_options = [no_separate_microphone, *microphones]
     saved_microphone = preferences.get("microphone")
     mic_var = tk.StringVar(value=saved_microphone if saved_microphone in microphone_options else no_separate_microphone)
-    ttk.Label(frame, text="Áudio do jogo (loopback da saída)").pack(anchor="w", pady=(8, 0))
-    output_box = ttk.Combobox(frame, textvariable=output_var, values=outputs, state="readonly")
-    output_box.pack(fill="x", pady=(4, 8))
-    ttk.Label(frame, text="Microfone (entrada separada, opcional)").pack(anchor="w")
-    mic_box = ttk.Combobox(frame, textvariable=mic_var, values=microphone_options, state="readonly")
-    mic_box.pack(fill="x", pady=(4, 8))
+    ttk.Label(settings, text="Saída do jogo").pack(anchor="w")
+    output_box = ttk.Combobox(settings, textvariable=output_var, values=outputs, state="readonly")
+    output_box.pack(fill="x", pady=(2, 5))
+    ttk.Label(settings, text="Microfone separado").pack(anchor="w")
+    mic_box = ttk.Combobox(settings, textvariable=mic_var, values=microphone_options, state="readonly")
+    mic_box.pack(fill="x", pady=(2, 5))
 
     models = ("base", "small", "medium")
     saved_model = preferences.get("model")
     model_var = tk.StringVar(value=saved_model if saved_model in models else "small")
-    ttk.Label(frame, text="Modelo Whisper local").pack(anchor="w")
-    model_box = ttk.Combobox(frame, textvariable=model_var, values=models, state="readonly")
-    model_box.pack(fill="x", pady=(4, 8))
+    ttk.Label(settings, text="Modelo Whisper").pack(anchor="w")
+    model_box = ttk.Combobox(settings, textvariable=model_var, values=models, state="readonly", width=12)
+    model_box.pack(anchor="w", pady=(2, 4))
 
     remember_consent = tk.BooleanVar(value=preferences.get("rememberConsent") is True)
     accepted = tk.BooleanVar(value=remember_consent.get())
@@ -198,45 +271,104 @@ def _launch_ui() -> int:
         variable.trace_add("write", persist_preferences)
 
     ttk.Checkbutton(
-        frame,
+        settings,
         text="Autorizo capturar áudio localmente e criar clips quando houver gatilhos.",
         variable=accepted,
         command=consent_changed,
-    ).pack(anchor="w", pady=(12, 8))
+    ).pack(anchor="w", pady=(4, 0))
     ttk.Checkbutton(
-        frame, text="Lembrar esta autorização neste Windows",
+        settings, text="Lembrar autorização neste Windows",
         variable=remember_consent, command=consent_changed,
     ).pack(anchor="w")
-    ttk.Label(
-        frame,
-        text="A captura começa ao clicar em Iniciar monitoramento. Desmarque a autorização para revogá-la.",
-        wraplength=580,
-    ).pack(anchor="w")
-
-    log = tk.Text(frame, height=7, state="disabled", wrap="word")
-    log.pack(fill="both", expand=True, pady=(8, 4))
-    ttk.Label(frame, textvariable=status, wraplength=580).pack(anchor="w", pady=(4, 8))
-
-    controls = ttk.Frame(frame)
-    controls.pack(fill="x")
-    sign_in_button = ttk.Button(controls, text="Conectar com a conta VPN", state="disabled")
+    connection = ttk.Frame(frame, style="Panel.TFrame", padding=(12, 8))
+    connection.pack(fill="x", pady=(0, 8))
+    channel_label = tk.StringVar(value="VPN desconectada")
+    ttk.Label(connection, textvariable=channel_label, style="Reading.TLabel").pack(anchor="w", pady=(0, 3))
+    connection_actions = ttk.Frame(connection, style="Panel.TFrame")
+    connection_actions.pack(fill="x")
+    sign_in_button = ttk.Button(connection_actions, text="Conectar VPN", state="disabled")
     sign_in_button.pack(side="left")
-    start_button = ttk.Button(controls, text="Iniciar monitoramento", state="disabled")
-    start_button.pack(side="left", padx=8)
+    disconnect_button = ttk.Button(connection_actions, text="Desconectar", state="disabled")
+    disconnect_button.pack(side="left", padx=6)
+    remember_button = ttk.Checkbutton(connection_actions, text="Lembrar conexão VPN", variable=remember_vpn)
+    remember_button.pack(side="right")
+
+    controls = ttk.Frame(frame, padding=(0, 1))
+    controls.pack(fill="x")
+    start_button = ttk.Button(controls, text="Iniciar monitoramento", style="Primary.TButton", state="disabled")
+    start_button.pack(side="left")
     stop_button = ttk.Button(controls, text="Parar", state="disabled")
-    stop_button.pack(side="left")
-    connection = ttk.Frame(frame)
-    connection.pack(fill="x", pady=(8, 0))
-    remember_button = ttk.Checkbutton(connection, text="Lembrar conexão VPN neste Windows", variable=remember_vpn)
-    remember_button.pack(side="left")
-    disconnect_button = ttk.Button(connection, text="Desconectar VPN", state="disabled")
-    disconnect_button.pack(side="right")
+    stop_button.pack(side="left", padx=6)
+    warnings_label = tk.StringVar(value="Avisos de áudio · 0")
+    warning_count = 0
+
+    details = tk.Toplevel(root, background="#05090c")
+    details.title("VPN · Detalhes técnicos")
+    details.geometry("660x360")
+    details.protocol("WM_DELETE_WINDOW", details.withdraw)
+    details.withdraw()
+    log = tk.Text(details, state="disabled", wrap="word", bg="#10171d", fg="#e3ebf3",
+                  padx=10, pady=10, font=("Consolas", 10), relief="flat")
+    scrollbar = ttk.Scrollbar(details, command=log.yview)
+    log.configure(yscrollcommand=scrollbar.set)
+    scrollbar.pack(side="right", fill="y")
+    log.pack(side="left", fill="both", expand=True)
+    ttk.Button(controls, text="Detalhes técnicos", command=details.deiconify).pack(side="right")
+    warning_status = ttk.Label(controls, textvariable=warnings_label, style="Status.TLabel")
+    warning_status.pack(side="right", padx=8)
 
     def append_log(message: str):
         log.configure(state="normal")
         log.insert("end", message + "\n")
         log.see("end")
         log.configure(state="disabled")
+
+    def show_clip(message, style="Muted.TLabel"):
+        clip_status.set(message)
+        clip_label.configure(style=style)
+
+    def show_level(source, level, empty="Aguardando captura"):
+        bar, reading = meters[source]
+        bar.configure(value=max(0, min(60, level + 60)) if level is not None else 0)
+        reading.set(empty if level is None else ("Sem sinal" if level <= -60 else f"{level} dBFS"))
+
+    def on_worker_line(child, line):
+        nonlocal warning_count
+        if process is not child:
+            return
+        event = None
+        if line.startswith("{"):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                pass
+        if isinstance(event, dict):
+            kind = event.get("type")
+            if kind == "audio_levels":
+                show_level("output", event["output"])
+                show_level("microphone", event["microphone"], "Sem microfone separado")
+                return
+            if kind == "active_phrases":
+                active_phrases.set(" · ".join(event["phrases"]))
+                return
+            if kind == "trigger_matched":
+                last_match.set("Gatilho reconhecido · " + ", ".join(event["phrases"]))
+                show_clip("Clip · Solicitação em andamento")
+                return
+            if kind == "trigger":
+                if "clipError" in event:
+                    show_clip("Clip · Falha na criação", "Error.TLabel")
+                elif event.get("clip"):
+                    show_clip("Clip · Criado", "Success.TLabel")
+                else:
+                    show_clip("Clip · Sem confirmação")
+        if "data discontinuity in recording" in line or "Um bloco antigo" in line:
+            warning_count += 1
+            warnings_label.set(f"Avisos de áudio · {warning_count}")
+            warning_status.configure(style="Warning.Status.TLabel")
+        if line.startswith("Capturando "):
+            status.set("Captura ativa · Whisper local")
+        append_log(line)
 
     def remember_connection():
         try:
@@ -259,10 +391,32 @@ def _launch_ui() -> int:
     def connected(current):
         nonlocal session
         session = current
-        channel_label.set(current["channelId"])
+        active_phrases.set("Carregando frases…")
+        last_match.set("Nenhum gatilho reconhecido nesta sessão")
+        show_clip("Clip · Aguardando gatilho")
+        channel_label.set(f"Canal Twitch · {current['channelId']}")
         start_button.configure(state="normal")
         disconnect_button.configure(state="normal")
-        status.set("Conta e canal conectados. A captura está parada.")
+        status.set("VPN conectada · Captura parada")
+
+        def load_channel_phrases():
+            try:
+                rows = request_json(
+                    f"{current['sentryApiUrl'].rstrip('/')}/channels/{current['channelId']}/trigger-phrases",
+                    headers={"Authorization": f"Bearer {current['accessToken']}"},
+                )
+                phrases = " · ".join(row["text"] for row in rows if row["enabled"] is True)
+                label = phrases or "Nenhuma frase ativa no Monitor"
+            except (OSError, TypeError, ValueError, KeyError):
+                label = "As frases serão consultadas ao iniciar a captura"
+
+            def show_phrases():
+                if session is current and (not process or process.poll() is not None):
+                    active_phrases.set(label)
+
+            root.after(0, show_phrases)
+
+        threading.Thread(target=load_channel_phrases, daemon=True).start()
 
     def matches_config(current, public_config):
         return all(current[key] == public_config[key] for key in ("sentryApiUrl", "supabaseUrl", "supabaseKey"))
@@ -350,18 +504,21 @@ def _launch_ui() -> int:
             messagebox.showerror("Não foi possível remover a sessão salva", str(error))
             return
         session = None
+        active_phrases.set("Conecte a VPN para carregar as frases.")
+        last_match.set("Nenhum gatilho reconhecido nesta sessão")
+        show_clip("Clip · Aguardando gatilho")
         if pairing_server:
             pairing_server.close()
             pairing_server = None
         sign_in_button.configure(state="normal")
         remember_vpn.set(False)
-        channel_label.set("Nenhum canal conectado")
+        channel_label.set("VPN desconectada")
         start_button.configure(state="disabled")
         disconnect_button.configure(state="disabled")
         status.set("Conta VPN desconectada neste agente.")
 
     def start():
-        nonlocal process, session
+        nonlocal process, session, warning_count
         if not session:
             messagebox.showerror("Canal necessário", "Conecte sua conta VPN e escolha o canal no navegador.")
             return
@@ -391,6 +548,8 @@ def _launch_ui() -> int:
             "VPN_SUPABASE_URL": session["supabaseUrl"],
             "VPN_SUPABASE_KEY": session["supabaseKey"],
             "VPN_REMEMBER_SESSION": "1" if remember_vpn.get() else "0",
+            "VPN_AGENT_UI": "1",
+            "PYTHONIOENCODING": "utf-8",
         })
         sentry_base = session["sentryApiUrl"].removesuffix("/api/v1")
         command = [
@@ -403,12 +562,27 @@ def _launch_ui() -> int:
         ]
         if mic_var.get() != no_separate_microphone:
             command.extend(["--microphone-device", mic_var.get()])
-        process = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        try:
+            process = subprocess.Popen(
+                command, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace"
+            )
+        except OSError as error:
+            messagebox.showerror("Não foi possível iniciar a captura", str(error))
+            return
+        warning_count = 0
+        warnings_label.set("Avisos de áudio · 0")
+        warning_status.configure(style="Status.TLabel")
+        last_match.set("Nenhum gatilho reconhecido nesta sessão")
+        show_clip("Clip · Aguardando gatilho")
+        show_level("output", None)
+        show_level("microphone", None, "Sem microfone separado" if mic_var.get() == no_separate_microphone else "Aguardando captura")
+        for box in (output_box, mic_box, model_box):
+            box.configure(state="disabled")
         start_button.configure(state="disabled")
         stop_button.configure(state="normal")
         sign_in_button.configure(state="disabled")
         remember_button.configure(state="disabled")
-        status.set("Captura ativa; Whisper está processando o áudio localmente.")
+        status.set("Preparando a captura e o Whisper…")
 
         def read_output(child):
             session_update = None
@@ -420,13 +594,13 @@ def _launch_ui() -> int:
                         except (OSError, ValueError):
                             root.after(0, lambda: append_log("Não foi possível atualizar a sessão VPN em memória."))
                         continue
-                    root.after(0, lambda value=line.rstrip(): append_log(value))
-            child.wait()
-            root.after(0, lambda: capture_finished(child, session_update))
+                    root.after(0, lambda value=line.rstrip(): on_worker_line(child, value))
+            code = child.wait()
+            root.after(0, lambda: capture_finished(child, session_update, code))
 
         threading.Thread(target=read_output, args=(process,), daemon=True).start()
 
-    def capture_finished(child, session_update):
+    def capture_finished(child, session_update, code):
         nonlocal session
         if process is not child:
             return
@@ -440,12 +614,21 @@ def _launch_ui() -> int:
         stop_button.configure(state="disabled")
         sign_in_button.configure(state="normal")
         remember_button.configure(state="normal")
+        show_level("output", None, "Captura parada")
+        show_level("microphone", None, "Captura parada")
+        for box in (output_box, mic_box, model_box):
+            box.configure(state="readonly")
         if session:
             start_button.configure(state="normal")
-            status.set("Captura parada.")
+            status.set(
+                "Captura encerrada com erro · Veja os detalhes técnicos"
+                if code and child is not stop_requested else "Captura parada"
+            )
 
     def stop():
+        nonlocal stop_requested
         if process and process.poll() is None:
+            stop_requested = process
             process.terminate()
             process.wait()
         stop_button.configure(state="disabled")
