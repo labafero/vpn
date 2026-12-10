@@ -4,7 +4,12 @@
       class="animate-pulse"
       :class="cor.bg"
     />
-    <OverlayTinkerNews />
+    <UMarquee class="min-w-0 flex-1 px-5 py-2.5 uppercase">
+      <span class="flex gap-16">
+        <span :class="cor.text">//</span>
+        <span>{{ broadcastTitle }}</span>
+      </span>
+    </UMarquee>
     <OverlayStocks />
     <USeparator
       orientation="vertical"
@@ -27,5 +32,5 @@
 </template>
 
 <script lang="ts" setup>
-const { cor, sigla, nome } = useOverlayState()
+const { cor, sigla, nome, broadcastTitle } = useOverlayState()
 </script>
