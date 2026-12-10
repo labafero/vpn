@@ -94,7 +94,7 @@ test.each([
   ).rejects.toMatchObject({ statusCode: 503 })
 })
 
-test('targets the current stream archive and sends Twitch the VOD end offset', async () => {
+test('targets the active stream VOD and sends Twitch the VOD end offset', async () => {
   const broadcaster = { ...access, broadcasterId: '123', scopes: ['channel:manage:clips'] }
   const gateway = createTwitchClipsGateway(config, async (url, options) => {
     const { pathname, searchParams } = new URL(String(url))
@@ -104,22 +104,12 @@ test('targets the current stream archive and sends Twitch the VOD end offset', a
         data: [{ id: '456', user_id: '123', type: 'live', started_at: '2026-10-18T00:00:00Z' }]
       })
     }
-    if (pathname === '/helix/videos') {
-      expect(searchParams.get('user_id')).toBe('123')
-      expect(searchParams.get('type')).toBe('archive')
-      return Response.json({
-        data: [
-          { id: '789', stream_id: '999', user_id: '123', type: 'archive', duration: '1h0m8s' },
-          { id: '100', stream_id: '456', user_id: '123', type: 'archive', duration: '2m10s' }
-        ]
-      })
-    }
     expect(pathname).toBe('/helix/videos/clips')
     expect(options?.method).toBe('POST')
     expect(Object.fromEntries(searchParams)).toEqual({
       editor_id: '123',
       broadcaster_id: '123',
-      vod_id: '100',
+      vod_id: '456',
       vod_offset: '102',
       duration: '17',
       title: 'Clip VPN'
@@ -127,13 +117,13 @@ test('targets the current stream archive and sends Twitch the VOD end offset', a
     return Response.json({ data: [{ id: 'VodClip' }] }, { status: 202 })
   })
   await expect(gateway.getLiveVod(broadcaster)).resolves.toEqual({
-    id: '100',
+    id: '456',
     streamStartedAtMs: Date.parse('2026-10-18T00:00:00Z'),
-    duration: 130
+    duration: expect.any(Number)
   })
   await expect(
     gateway.createVodClip(broadcaster, {
-      vodId: '100',
+      vodId: '456',
       endOffset: 102,
       duration: 17,
       title: 'Clip VPN'
@@ -141,21 +131,13 @@ test('targets the current stream archive and sends Twitch the VOD end offset', a
   ).resolves.toBe('VodClip')
 })
 
-test('having another archive never substitutes for the current stream VOD', async () => {
+test('uses the current stream ID without waiting for a published archive', async () => {
   const broadcaster = { ...access, broadcasterId: '123', scopes: ['channel:manage:clips'] }
-  const gateway = createTwitchClipsGateway(config, async (url) =>
-    new URL(String(url)).pathname === '/helix/streams'
-      ? Response.json({
-          data: [{ id: '456', user_id: '123', type: 'live', started_at: '2026-10-18T00:00:00Z' }]
-        })
-      : Response.json({
-          data: [
-            { id: '789', stream_id: '999', user_id: '123', type: 'archive', duration: '1h0m8s' }
-          ]
-        })
-  )
-  await expect(gateway.getLiveVod(broadcaster)).rejects.toMatchObject({
-    statusCode: 503,
-    code: 'CLIP_VOD_UNAVAILABLE'
+  const gateway = createTwitchClipsGateway(config, async (url) => {
+    expect(new URL(String(url)).pathname).toBe('/helix/streams')
+    return Response.json({
+      data: [{ id: '456', user_id: '123', type: 'live', started_at: '2026-10-18T00:00:00Z' }]
+    })
   })
+  await expect(gateway.getLiveVod(broadcaster)).resolves.toMatchObject({ id: '456' })
 })

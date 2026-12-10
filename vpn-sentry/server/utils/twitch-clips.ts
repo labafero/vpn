@@ -18,14 +18,6 @@ export type ClipMetadata = {
 export type LiveVod = { id: string; streamStartedAtMs: number; duration: number }
 export type VodClipRange = { vodId: string; endOffset: number; duration: number; title: string }
 
-function parseVideoDuration(value: unknown) {
-  const match = typeof value === 'string' && /^(?:(\d+)h)?(?:(\d+)m)?(\d+)s$/.exec(value)
-  if (!match) throw new FoundationError(503)
-  const duration = Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3])
-  if (!Number.isSafeInteger(duration)) throw new FoundationError(503)
-  return duration
-}
-
 function parseClip(r: Record<string, unknown>): ClipMetadata {
   if (
     typeof r.id !== 'string' ||
@@ -126,25 +118,12 @@ export function createTwitchClipsGateway(
       )
         throw new FoundationError(503)
 
-      const params = new URLSearchParams({
-        user_id: access.broadcasterId,
-        type: 'archive',
-        sort: 'time'
-      })
-      const videos = await request(`videos?${params}`, access)
-      const video = (videos.data as (Record<string, unknown> | null)[]).find(
-        (item) =>
-          item !== null &&
-          item.stream_id === stream.id &&
-          item.user_id === access.broadcasterId &&
-          item.type === 'archive'
-      )
-      if (!video) throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE')
-      if (typeof video.id !== 'string' || !/^\d+$/.test(video.id)) throw new FoundationError(503)
       return {
-        id: video.id,
+        // Twitch documents that Create Clip From VOD also accepts the ID of
+        // the active stream, whose VOD is being created as the broadcast runs.
+        id: stream.id,
         streamStartedAtMs: startedAt,
-        duration: parseVideoDuration(video.duration)
+        duration: Math.floor((Date.now() - startedAt) / 1000)
       }
     },
     async createVodClip(access: ClipAccess, range: VodClipRange) {
