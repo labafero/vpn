@@ -2,6 +2,7 @@
 import type { components, ClipSubmissionList } from '@vpn/contracts'
 import type { Database } from '@vpn/database'
 import { isObsLayout, obsLayouts } from '~/utils/obs-layouts'
+import { fetchOpenverseGifs, type OpenverseGif } from '~/utils/openverse-gifs'
 
 definePageMeta({
   layout: false,
@@ -69,6 +70,9 @@ const detection = computed(() => {
   return { text: item.phrase, source: sourceLabels[item.source], time: formatTime(item.startMs) }
 })
 const dataMode = computed(() => route.query.dados === '1')
+const gif = shallowRef<OpenverseGif>()
+const gifPool = shallowRef<OpenverseGif[]>([])
+const failedGifs = new Set<string>()
 const records = shallowRef<{ sessions?: OverlayFeed['sessions']; clips?: ClipSubmissionList }>({})
 const pageError = ref(false)
 const paging = ref(false)
@@ -76,8 +80,38 @@ let timer: ReturnType<typeof setInterval> | undefined
 let refresh: ReturnType<typeof setTimeout> | undefined
 let newsRefresh: ReturnType<typeof setTimeout> | undefined
 let rotation: ReturnType<typeof setInterval> | undefined
+let gifRotation: ReturnType<typeof setInterval> | undefined
 const newsRequest = new AbortController()
+const gifRequest = new AbortController()
 let active = false
+
+function showRandomGif() {
+  const candidates = gifPool.value.filter(
+    (item) => item.id !== gif.value?.id && !failedGifs.has(item.id)
+  )
+  if (!candidates.length) {
+    gif.value = undefined
+    return
+  }
+  gif.value = candidates[Math.floor(Math.random() * candidates.length)]
+}
+
+function skipFailedGif(id: string) {
+  failedGifs.add(id)
+  if (gif.value?.id === id) showRandomGif()
+}
+
+async function loadGifs() {
+  try {
+    const items = await fetchOpenverseGifs(gifRequest.signal)
+    if (!active) return
+    gifPool.value = items
+    showRandomGif()
+    if (items.length > 1) gifRotation = setInterval(showRandomGif, 45000)
+  } catch {
+    // A falha da busca não interrompe os demais dados do overlay.
+  }
+}
 
 async function updateNews() {
   try {
@@ -174,6 +208,7 @@ onMounted(() => {
   }, 8000)
   void updateNews()
   void update()
+  if (model.value === 'handcam-gif') void loadGifs()
 })
 onUnmounted(() => {
   active = false
@@ -181,7 +216,9 @@ onUnmounted(() => {
   clearTimeout(refresh)
   clearTimeout(newsRefresh)
   clearInterval(rotation)
+  clearInterval(gifRotation)
   newsRequest.abort()
+  gifRequest.abort()
 })
 </script>
 
@@ -199,6 +236,8 @@ onUnmounted(() => {
       :clip="latestClip?.title || latestClip?.clipId"
       :detection="detection"
       :article="article"
+      :gif="gif"
+      @gif-error="skipFailedGif"
     />
     <aside
       v-if="dataMode && feed"

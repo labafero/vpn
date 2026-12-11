@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components, MonitoringChannel } from '@vpn/contracts'
-import { obsLayouts, type ObsLayout } from '~/utils/obs-layouts'
+import { isObsLayout, obsLayouts, type ObsLayout } from '~/utils/obs-layouts'
+import { fetchOpenverseGifs, type OpenverseGif } from '~/utils/openverse-gifs'
 
 definePageMeta({ middleware: 'auth', colorMode: 'dark' })
 useHead({ title: 'Overlays para OBS · VPN Monitor' })
@@ -19,8 +20,14 @@ watch(
 )
 
 const origin = ref('')
+const previewGif = shallowRef<OpenverseGif>()
 onMounted(() => {
   origin.value = window.location.origin
+  void fetchOpenverseGifs()
+    .then((gifs) => {
+      if (gifs.length) previewGif.value = gifs[Math.floor(Math.random() * gifs.length)]
+    })
+    .catch(() => {})
 })
 type OverlayAccess = components['schemas']['ObsOverlayAccess']
 const access = shallowRef<OverlayAccess>()
@@ -68,11 +75,8 @@ async function manage(method: 'POST' | 'PUT' | 'DELETE') {
   if (method === 'PUT') {
     try {
       const url = new URL(savedUrl.value.trim())
-      if (
-        !/^https?:$/.test(url.protocol) ||
-        !/^\/overlays\/(handcam|cinema|tarja-inferior)$/.test(url.pathname)
-      )
-        throw new Error('overlay')
+      const style = url.pathname.match(/^\/overlays\/([^/]+)$/)?.[1]
+      if (!/^https?:$/.test(url.protocol) || !isObsLayout(style)) throw new Error('overlay')
       key = url.hash.slice(1)
       if (!/^[A-Za-z0-9_-]{43}$/.test(key)) throw new Error('key')
     } catch {
@@ -252,7 +256,7 @@ async function copy(model: ObsLayout) {
     >
       {{ feedback }}
     </p>
-    <div class="grid gap-5 lg:grid-cols-3">
+    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
       <section
         v-for="(item, model) in obsLayouts"
         :key="model"
@@ -270,6 +274,7 @@ async function copy(model: ObsLayout) {
             clock="23:41:08 UTC"
             clip="Abordagem"
             :article="{ title: 'Prefeitura anuncia mudanças no trânsito', cidade: 'Neon' }"
+            :gif="model === 'handcam-gif' ? previewGif : undefined"
           />
         </div>
         <div class="space-y-2 p-4">
