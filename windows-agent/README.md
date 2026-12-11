@@ -6,30 +6,55 @@ partes localmente com faster-whisper e identifica frases-gatilho localmente.
 
 ## Requisitos
 
-- Windows 11, Python 3.11+
+- Windows 11
 - Dispositivo de saída de áudio ativo em modo compartilhado
 - Modelo Whisper baixado uma vez pelo faster-whisper
 
-## Build e execução pelo WSL
+O pacote Windows inclui o runtime e as bibliotecas do agente; Python não precisa
+estar instalado para abrir o aplicativo. O modelo Whisper é baixado no primeiro
+uso e permanece no cache local do usuário.
 
-Na raiz do monorepo, com pnpm e [uv](https://docs.astral.sh/uv/getting-started/installation/)
-disponíveis no Linux:
+## Build e instalação pelo WSL
+
+Na raiz do monorepo, com pnpm no WSL e Python 3.11 com o launcher `py.exe` no
+Windows:
 
 ```bash
-pnpm build:agent-windows
 pnpm run:agent-windows
 ```
 
-O primeiro comando gera o `.whl` em `windows-agent/dist/`. O uv usa Python 3.12
-e pode baixá-lo automaticamente.
+O comando compila o pacote Windows com PyInstaller, instala a pasta em
+`%LOCALAPPDATA%\vpn-agent\app`, atualiza **VPN Agent** no menu Iniciar e abre a
+interface sem prender o terminal do WSL. Feche o agente antes de instalar uma
+nova build. O ambiente e os arquivos temporários de build ficam em
+`%LOCALAPPDATA%\vpn-agent-build`.
 
-O segundo gera o pacote, copia para `%LOCALAPPDATA%\vpn-agent`, instala com
-o Python do Windows e abre a interface. Ele requer WSL com acesso ao
-PowerShell e usa ou cria o ambiente `%LOCALAPPDATA%\vpn-agent\.venv`.
-Para criar esse ambiente, instale o Python 3.11 no Windows com o launcher
-`py.exe`. Feche a janela do agente antes de rodar uma nova versão.
+Para apenas compilar e instalar sem abrir a interface:
+
+```bash
+pnpm build:agent-windows
+```
+
+O build deve ser executado no Windows, porque o PyInstaller inclui o runtime e
+as bibliotecas da plataforma de build. Pelo WSL, o script chama o PowerShell e
+o Python do Windows. Também é possível compilar no Windows diretamente:
+
+```powershell
+.\windows-agent\build.ps1 -Install
+```
+
+Tags `vpn-agent-v*` geram um pacote `vpn-agent-windows-x64.zip` e o anexam à
+GitHub Release correspondente. Para lançar uma versão, crie e publique a tag
+no repositório.
+
+Para usar o pacote de uma release, extraia o ZIP e abra `vpn-agent-ui.exe` na
+pasta extraída. O `pnpm run:agent-windows` instala a build local no menu
+Iniciar automaticamente.
 
 ## Instalação a partir do código-fonte no Windows
+
+Este caminho é destinado ao desenvolvimento do agente, não é necessário para
+usar a distribuição compilada.
 
 ```powershell
 py -3.11 -m venv .venv
@@ -77,8 +102,9 @@ selecione essa saída e desative a segunda fonte conforme a tela permitir. Áudi
 e transcrição integral não são enviados à VPN. Clips só são criados com
 consentimento ativo e conexão Twitch autorizada.
 
-Para diagnóstico, `python -m vpn_agent --list-devices` lista saídas loopback e
-entradas de microfone separadamente.
+Para diagnóstico a partir do código-fonte, `python -m vpn_agent --list-devices`
+lista saídas loopback e entradas de microfone separadamente. Na distribuição,
+use `vpn-agent-capture.exe --list-devices` dentro da pasta `app`.
 
 ## O que dá para testar com a PR aberta
 
