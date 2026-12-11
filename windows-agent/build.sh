@@ -13,4 +13,4 @@ if [[ ${1:-} == --run ]]; then
   args+=(-Run)
 fi
 
-powershell.exe "${args[@]}"
+powershell.exe "${args[@]}" || exit $?
