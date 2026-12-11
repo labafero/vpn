@@ -31,6 +31,25 @@ def wire_control_buttons(connect_button, start_button, stop_button, connect, sta
     stop_button.configure(command=stop)
 
 
+def terminate_process_tree(process):
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        result = subprocess.run(
+            ["taskkill.exe", "/PID", str(process.pid), "/T", "/F"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if result.returncode and process.poll() is None:
+            detail = (result.stderr or result.stdout).strip()
+            raise RuntimeError(detail or "O Windows não encerrou os processos da captura.")
+    else:
+        process.terminate()
+    process.wait(timeout=10)
+
+
 class PairingServer:
     def __init__(self):
         self.state = secrets.token_urlsafe(32)
@@ -841,9 +860,14 @@ def _launch_ui() -> int:
     def stop():
         nonlocal stop_requested
         if process and process.poll() is None:
-            stop_requested = process
-            process.terminate()
-            process.wait()
+            try:
+                terminate_process_tree(process)
+                stop_requested = process
+            except (OSError, subprocess.SubprocessError, RuntimeError) as error:
+                stop_requested = None
+                append_log(f"Não foi possível encerrar todos os processos da captura: {error}")
+                status.set("Falha ao encerrar a captura · Veja os detalhes técnicos")
+                return
         stop_button.configure(state="disabled")
         status.set("Monitoramento parado.")
 
@@ -855,6 +879,5 @@ def _launch_ui() -> int:
     if pairing_server:
         pairing_server.close()
     if process and process.poll() is None:
-        process.terminate()
-        process.wait()
+        terminate_process_tree(process)
     return 0
