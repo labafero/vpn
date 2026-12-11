@@ -1,5 +1,9 @@
 export const obsLayouts = {
   handcam: { label: 'Handcam', description: 'Moldura de câmera no canto inferior direito.' },
+  'handcam-gif': {
+    label: 'Handcam GIF',
+    description: 'Handcam com um GIF pseudo-aleatório no lugar da câmera.'
+  },
   cinema: {
     label: 'Cinema',
     description: 'Duas faixas de 135 px. Centralize a captura no quadro da live.'

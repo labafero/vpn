@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { resolveVpnAppUrls } from '@vpn/ui'
 import type { ObsLayout } from '~/utils/obs-layouts'
+import type { OpenverseGif } from '~/utils/openverse-gifs'
 
 defineProps<{
   model: ObsLayout
@@ -14,7 +15,9 @@ defineProps<{
   clip?: string
   detection?: { text: string; source: string; time: string }
   article?: { title: string; cidade: string }
+  gif?: OpenverseGif
 }>()
+const emit = defineEmits<{ 'gif-error': [id: string] }>()
 
 const newsDomain = new URL(resolveVpnAppUrls('production').news).host
 </script>
@@ -60,10 +63,51 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
         </div>
       </header>
       <div
-        v-if="model === 'handcam'"
+        v-if="model === 'handcam' || model === 'handcam-gif'"
         class="camera"
-        aria-hidden="true"
-      ></div>
+        :class="{ 'gif-camera': model === 'handcam-gif' }"
+      >
+        <template v-if="model === 'handcam-gif'">
+          <img
+            v-if="gif"
+            :src="gif.url"
+            :alt="gif.title || 'GIF animado'"
+            @error="emit('gif-error', gif.id)"
+          />
+          <span
+            v-else
+            class="gif-empty"
+          >
+            GIF indisponível
+          </span>
+          <div
+            v-if="gif"
+            class="gif-credit"
+          >
+            <span>Openverse</span>
+            <a
+              :href="gif.sourceUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ gif.title || 'GIF' }}
+            </a>
+            <span
+              v-if="gif.creator"
+              class="gif-creator"
+            >
+              por {{ gif.creator }}
+            </span>
+            <a
+              :href="gif.licenseUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ gif.license.toUpperCase() }}
+            </a>
+          </div>
+        </template>
+      </div>
       <section class="deck">
         <div
           v-if="clip"
@@ -263,20 +307,23 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
   border-top: 0;
   font-size: clamp(6px, 2.2cqh, 26px);
 }
-.handcam .signal {
+.handcam .signal,
+.handcam-gif .signal {
   inset: 4cqh auto auto 4cqh;
   width: max-content;
   max-width: 72cqw;
   min-height: 9cqh;
   height: auto;
 }
-.handcam .deck {
+.handcam .deck,
+.handcam-gif .deck {
   inset: auto auto 4cqh 4cqh;
   width: 53cqw;
   height: auto;
   border: 1px solid var(--line);
 }
-.handcam .telemetry {
+.handcam .telemetry,
+.handcam-gif .telemetry {
   min-height: 8cqh;
 }
 .camera {
@@ -305,5 +352,57 @@ const newsDomain = new URL(resolveVpnAppUrls('production').news).host
     2px 1.6cqh,
     2px 1.6cqh;
   box-shadow: inset 0 0 0 1px var(--line);
+}
+.gif-camera {
+  overflow: hidden;
+  background: #09090b;
+  box-shadow: inset 0 0 0 2px #d4d4d8;
+}
+.gif-camera img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.gif-empty,
+.gif-credit {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.45em 0.7em;
+  background: rgb(9 9 11 / 82%);
+  font-size: clamp(6px, 1.1cqh, 12px);
+}
+.gif-empty {
+  top: 50%;
+  justify-content: center;
+  color: white;
+  transform: translateY(-50%);
+}
+.gif-credit {
+  bottom: 0;
+  overflow: hidden;
+  color: white;
+  white-space: nowrap;
+}
+.gif-credit span {
+  flex: none;
+  color: #d4d4d8;
+}
+.gif-credit .gif-creator {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gif-credit a {
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

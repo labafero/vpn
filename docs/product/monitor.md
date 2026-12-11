@@ -122,16 +122,19 @@ timestamp.
 
 ## Overlays para OBS
 
-O dono do canal pode gerar três fontes de navegador inspiradas no Overlay Deck,
+O dono do canal pode gerar quatro fontes de navegador inspiradas no Overlay Deck,
 com prévias e fontes de navegador de 1920 × 1080 para uma captura de
 2560 × 1080 ajustada à largura da live. Cinema usa duas faixas fixas de 135 px
 e Tarja inferior uma faixa fixa de 270 px.
 Handcam combina a moldura de câmera no canto inferior direito com o painel de
-sinal no topo e as notícias e o último clipe no rodapé. Cinema distribui os
-painéis nas duas faixas. Tarja inferior concentra os dados no rodapé. As três
-fontes mostram o estado da live, título, categoria, duração e o último clipe
-com a detecção disponível. As manchetes recentes do VPN News entram em
-rotação com a tag da cidade, independentemente da cidade do canal. O endereço
+sinal no topo e as notícias e o último clipe no rodapé. Handcam GIF mantém a
+composição e substitui a moldura por um GIF pseudo-aleatório do Openverse,
+restringido a licenças CC0, domínio público e CC BY; o overlay mostra título,
+autoria, fonte e licença. Cinema distribui os painéis nas duas faixas. Tarja
+inferior concentra os dados no rodapé. As quatro fontes mostram o estado da
+live, título, categoria, duração e o último clipe com a detecção disponível.
+As manchetes recentes do VPN News entram em rotação com a tag da cidade,
+independentemente da cidade do canal. O endereço
 público do VPN News fica visível junto às manchetes. A opção `dados=1` abre,
 na mesma fonte, o painel de canal, consentimentos, gatilhos, sessões, clipes e
 detecções.
