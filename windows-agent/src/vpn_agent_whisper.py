@@ -3,6 +3,7 @@
 from contextlib import contextmanager, redirect_stdout
 import json
 import os
+from pathlib import Path
 from struct import Struct
 import subprocess
 import sys
@@ -51,11 +52,17 @@ def whisper_worker(model_name, cpu_threads, language, hotwords):
     env = os.environ.copy()
     for name in ("VPN_ACCESS_TOKEN", "VPN_REFRESH_TOKEN", "VPN_SUPABASE_URL", "VPN_SUPABASE_KEY"):
         env.pop(name, None)
+    if getattr(sys, "frozen", False):
+        command = [str(Path(sys.executable).with_name("vpn-agent-whisper.exe"))]
+    else:
+        command = [sys.executable, "-m", "vpn_agent_whisper"]
+    command.extend([model_name, str(cpu_threads), language, hotwords])
     process = subprocess.Popen(
-        [sys.executable, "-m", "vpn_agent_whisper", model_name, str(cpu_threads), language, hotwords],
+        command,
         env=env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
+        creationflags=subprocess.CREATE_NO_WINDOW if getattr(sys, "frozen", False) else 0,
     )
     try:
         if process.stdout.readline() != READY:
