@@ -74,23 +74,54 @@ export function createTwitchClipsGateway(
       config.encryptionKey,
       config.keyVersion
     ).accessToken
+    let response: Response
     try {
-      const response = await fetcher(`https://api.twitch.tv/helix/${path}`, {
+      response = await fetcher(`https://api.twitch.tv/helix/${path}`, {
         method,
         headers: { Authorization: `Bearer ${token}`, 'Client-Id': config.clientId },
         signal: AbortSignal.timeout(10000),
         redirect: 'error'
       })
-      if (response.status === 404) throw new FoundationError(404)
-      if (response.status === 401 || response.status === 403) throw new FoundationError(403)
-      if (!response.ok) throw new FoundationError(503)
-      const body = await response.json()
-      if (!body || typeof body !== 'object' || !Array.isArray(body.data))
-        throw new FoundationError(503)
-      return body as { data: unknown[]; pagination?: { cursor?: unknown } }
     } catch (error) {
-      throw error instanceof FoundationError ? error : new FoundationError(503)
+      if (error instanceof FoundationError) throw error
+      throw new FoundationError(503, undefined, {
+        provider: 'twitch',
+        providerType: 'network',
+        diagnosticCode: 'twitch_network_error'
+      })
     }
+
+    const providerRequestId = response.headers.get('x-request-id')
+    const diagnostics = {
+      provider: 'twitch' as const,
+      providerType: 'http' as const,
+      providerStatus: response.status,
+      ...(providerRequestId ? { providerRequestId } : {}),
+      diagnosticCode: `twitch_http_${response.status}`
+    }
+
+    if (response.status === 404) throw new FoundationError(404, undefined, diagnostics)
+    if (response.status === 401 || response.status === 403)
+      throw new FoundationError(403, undefined, diagnostics)
+    if (!response.ok) throw new FoundationError(503, undefined, diagnostics)
+
+    let body: unknown
+    try {
+      body = await response.json()
+    } catch {
+      throw new FoundationError(503, undefined, {
+        ...diagnostics,
+        providerType: 'invalid_response',
+        diagnosticCode: 'twitch_invalid_json'
+      })
+    }
+    if (!body || typeof body !== 'object' || !Array.isArray((body as { data?: unknown }).data))
+      throw new FoundationError(503, undefined, {
+        ...diagnostics,
+        providerType: 'invalid_response',
+        diagnosticCode: 'twitch_invalid_response_shape'
+      })
+    return body as { data: unknown[]; pagination?: { cursor?: unknown } }
   }
   async function createClip(path: string, access: ClipAccess) {
     const body = await request(path, access, 'POST')
@@ -141,7 +172,7 @@ export function createTwitchClipsGateway(
         return await createClip(`videos/clips?${params}`, access)
       } catch (error) {
         if (error instanceof FoundationError && error.statusCode === 404)
-          throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE')
+          throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE', error.diagnostics)
         throw error
       }
     },
@@ -155,7 +186,7 @@ export function createTwitchClipsGateway(
         )
       } catch (error) {
         if (error instanceof FoundationError && error.statusCode === 404)
-          throw new FoundationError(503)
+          throw new FoundationError(503, undefined, error.diagnostics)
         throw error
       }
     },
