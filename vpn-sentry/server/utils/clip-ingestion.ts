@@ -83,7 +83,11 @@ export async function trackClipTriggerStage<T>(
       stage,
       durationMs: Date.now() - startedAt,
       ...(error instanceof FoundationError
-        ? { statusCode: error.statusCode, code: error.code }
+        ? {
+            statusCode: error.statusCode,
+            code: error.code,
+            ...error.diagnostics
+          }
         : { errorType: error instanceof Error ? error.name : 'unknown' })
     })
     throw error

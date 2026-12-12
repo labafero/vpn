@@ -22,12 +22,52 @@ const clipVodErrors = {
   CLIP_VOD_METADATA_MISMATCH: 'A Twitch retornou um clip fora do trecho solicitado.'
 } as const
 
+export type FoundationErrorDiagnostics = {
+  provider?: 'twitch'
+  providerType?: 'http' | 'network' | 'invalid_response'
+  providerStatus?: number
+  providerRequestId?: string
+  diagnosticCode?: string
+}
+
+function sanitizeDiagnostics(diagnostics?: FoundationErrorDiagnostics): FoundationErrorDiagnostics {
+  if (!diagnostics) return {}
+  const providerStatus = diagnostics.providerStatus
+
+  return {
+    ...(diagnostics.provider === 'twitch' ? { provider: diagnostics.provider } : {}),
+    ...(diagnostics.providerType === 'http' ||
+    diagnostics.providerType === 'network' ||
+    diagnostics.providerType === 'invalid_response'
+      ? { providerType: diagnostics.providerType }
+      : {}),
+    ...(typeof providerStatus === 'number' &&
+    Number.isInteger(providerStatus) &&
+    providerStatus >= 100 &&
+    providerStatus <= 599
+      ? { providerStatus }
+      : {}),
+    ...(typeof diagnostics.providerRequestId === 'string' &&
+    /^[\w.-]{1,128}$/.test(diagnostics.providerRequestId)
+      ? { providerRequestId: diagnostics.providerRequestId }
+      : {}),
+    ...(typeof diagnostics.diagnosticCode === 'string' &&
+    /^[a-z0-9_]{1,64}$/.test(diagnostics.diagnosticCode)
+      ? { diagnosticCode: diagnostics.diagnosticCode }
+      : {})
+  }
+}
+
 export class FoundationError extends Error {
+  public readonly diagnostics: FoundationErrorDiagnostics
+
   constructor(
     public statusCode: 400 | 401 | 403 | 404 | 409 | 410 | 429 | 503,
-    public code?: keyof typeof clipVodErrors
+    public code?: keyof typeof clipVodErrors,
+    diagnostics?: FoundationErrorDiagnostics
   ) {
     super(code ? clipVodErrors[code] : messages[statusCode][1])
+    this.diagnostics = sanitizeDiagnostics(diagnostics)
   }
 }
 
