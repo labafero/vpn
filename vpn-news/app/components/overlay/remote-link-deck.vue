@@ -171,16 +171,24 @@
       </div>
 
       <div class="col-span-3 flex items-center justify-between px-5 py-4">
-        <div class="text-[10px] tracking-[0.18em] text-white/45">
-          <div>{{ timezone }}</div>
-          <div class="mt-1">{{ utcOffset }}</div>
-        </div>
         <ClientOnly>
-          <div class="text-base tracking-wider tabular-nums">
-            {{ formattedDateTime }}
+          <div class="flex w-full items-center justify-between">
+            <div class="text-[10px] tracking-[0.18em] text-white/45">
+              <div>{{ timezone }}</div>
+              <div class="mt-1">{{ utcOffset }}</div>
+            </div>
+            <div class="text-base tracking-wider tabular-nums">
+              {{ formattedDateTime }}
+            </div>
           </div>
           <template #fallback>
-            <div class="text-base tracking-wider tabular-nums">##/##/####, ##:##:##</div>
+            <div class="flex w-full items-center justify-between">
+              <div class="text-[10px] tracking-[0.18em] text-white/45">
+                <div>LOCAL TIME</div>
+                <div class="mt-1">UTC--:--</div>
+              </div>
+              <div class="text-base tracking-wider tabular-nums">##/##/####, ##:##:##</div>
+            </div>
           </template>
         </ClientOnly>
       </div>

@@ -24,6 +24,7 @@ export function useOverlayState() {
   )
   const loading = useState<boolean>('overlay:loading', () => false)
   const initialized = useState<boolean>('overlay:initialized', () => false)
+  const randomHeadline = useState<string>('overlay:random-headline', () => getRandomManchete())
 
   const broadcasterId = computed(() => (route.query.broadcaster as string) || user.value?.sub || '')
 
@@ -36,7 +37,7 @@ export function useOverlayState() {
   const nome = computed(() => cidadeConfig.value?.jornal_nome ?? DEFAULT_NOME)
   const broadcastTitle = computed(() => {
     const title = broadcastConfig.value?.title
-    if (!title || title === 'random-found') return getRandomManchete()
+    if (!title || title === 'random-found') return randomHeadline.value
     return title
   })
 
