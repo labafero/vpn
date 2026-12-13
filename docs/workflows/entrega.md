@@ -28,6 +28,12 @@ Reutilizar worktree apropriado e manter correções independentes em branches/PR
 
 Verificar o necessário à mudança e os checks exigidos pelo repositório. Rodar novamente somente quando novas alterações ou falhas justificarem. Falha preexistente da CI deve ter causa identificada, PR responsável e impacto descrito; não eliminar checks para obter verde.
 
+## Deploy web e banco
+
+Para apps web da Vercel, usar PR e CI como fluxo de revisão e build. Builds locais completos não são o caminho padrão de entrega. Neste repositório, builds Vercel de PR são ignorados; o merge em `main` dispara os deployments de produção. A publicação e seus limites estão em [publicação](publicacao.md).
+
+Tratar schema Supabase como entrega separada do app. O job atual em `.github/workflows/ci.yml` sobe uma instância local isolada para testes SQL e builds dependentes; ele não acessa nem altera o projeto hospedado. Antes de concluir uma mudança de banco, confirmar o destino, aplicar a migration no Supabase remoto por um job dedicado se estiver configurado ou pelo CLI se não estiver, conforme autorização da tarefa, e verificar o estado remoto. CI verde ou deploy Vercel não comprovam aplicação da migration. Automatizar a escrita no banco por GitHub Actions exige um job separado, credenciais e proteções de ambiente; não presumir que ele existe. A documentação do Supabase descreve esse fluxo em [Managing environments](https://supabase.com/docs/guides/deployment/managing-environments).
+
 Mudanças em autenticação, sessão ou autorização devem provar o percurso inteiro do usuário pelas aplicações envolvidas, e não somente o app alterado: portal Site, retorno ao Monitor/News e uma operação autenticada do Sentry (`/api/v1/me` ou fluxo de negócio equivalente). Cobrir também logout e o estado sem sessão quando fizerem parte da mudança. Registrar separadamente apps locais e serviços remotos usados na prova.
 
 Separar evidências:

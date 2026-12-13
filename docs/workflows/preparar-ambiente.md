@@ -8,7 +8,7 @@ Conferir branch/worktree, alterações locais, `.nvmrc`, `packageManager` da rai
 
 No shell, verificar `command -v`/`type -a` e versões de Node, pnpm, Vercel, Supabase e GitHub CLI quando a tarefa envolver PR/CI. No WSL, um pnpm em `/mnt/c/...` e erro de socket não demonstram problema do projeto: carregar NVM e usar ferramentas Linux. NVM já instalado não deve ser reinstalado por falta de Node no PATH.
 
-O objetivo habitual é editar, executar lint/testes e acessar serviços hospedados. Não instalar Docker, subir aplicativos ou replicar banco por padrão. Se um teste realmente exigir containers ou portas, identificar essa necessidade separadamente.
+O objetivo habitual é editar, executar checks locais pertinentes e acessar serviços hospedados. Para apps web da Vercel, usar PR e CI para build/revisão; builds locais completos não são o caminho padrão. Neste repositório, builds Vercel de PR são ignorados e o merge em `main` dispara produção. Não instalar Docker, subir aplicativos ou replicar banco por padrão. Se um teste realmente exigir containers ou portas, identificar essa necessidade separadamente.
 
 ## Runtime e dependências
 
@@ -48,7 +48,7 @@ Se o navegador não abrir no WSL, verificar se o comando configurado em `BROWSER
 
 Conferir conta/equipe, projeto, root directory e ambiente na plataforma antes de vincular. Não criar projetos ou alterar configurações remotas como teste de login. `vercel link --help` e `supabase link --help` definem as opções instaladas. No monorepo, vínculos por aplicativo podem coexistir; a publicação direcionada usa a raiz do repositório, não um duplo `vpn-site/vpn-site`.
 
-No Supabase, confirmar ref e consultar migrations com o projeto vinculado; `migration list` é evidência de alinhamento, não autorização para `db push`, `db reset` ou operação SQL. Uma leitura por CLI não comprova os fluxos Auth/Data API do aplicativo.
+No Supabase, confirmar ref e consultar migrations com o projeto vinculado; `migration list` é evidência de alinhamento, não autorização para `db push`, `db reset` ou operação SQL. Uma leitura por CLI não comprova os fluxos Auth/Data API do aplicativo. A CI atual sobe uma instância isolada para testes SQL e não publica migrations no projeto hospedado; verificar se existe um job remoto dedicado antes de relatar o estado da migration.
 
 Usar `~/.config/vpn/` para configuração privada do projeto, pasta `700`, arquivos `600`, separados por aplicativo/destino. Manter sessões das CLIs em seus locais oficiais. Arquivos privados não entram no Git, logs ou deploy.
 
@@ -56,7 +56,7 @@ Os `.env.example` definem nomes esperados. A pasta privada não carrega nada aut
 
 ## Provar o preparo
 
-Executar os checks pertinentes ao objetivo e registrar os resultados: `pnpm lint`, `pnpm test:foundation`, `pnpm typecheck`, `pnpm contracts:check`, `pnpm format:check`. Build deve ser executado quando necessário à mudança; News consulta `city_config` no Supabase durante o prerender e exige URL/chave pública válidas.
+Executar os checks pertinentes ao objetivo e registrar os resultados: `pnpm lint`, `pnpm test:foundation`, `pnpm typecheck`, `pnpm contracts:check`, `pnpm format:check`. A CI constrói os apps afetados; use build local completo apenas quando solicitado ou necessário para reproduzir um problema local. O prerender de News na CI usa a API pública da instância Supabase isolada; isso não aplica nem valida migrations no projeto remoto. Artefatos nativos como o plugin Windows do OBS seguem o build local específico do componente.
 
 Distinguir instalação, sessão, vínculo e integração funcional. Não declarar sucesso de um check não executado. Erros de sandbox/DNS ou `listen EPERM` requerem o caminho de execução permitido pelo ambiente; não alterar testes ou dependências para ocultar a restrição.
 
