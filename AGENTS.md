@@ -9,7 +9,7 @@ pnpm dev:site      # site principal em 0.0.0.0:3000
 pnpm dev:news      # portal público e redação em 0.0.0.0:3001
 pnpm dev:monitor   # portal privado em 0.0.0.0:3002
 pnpm dev:sentry    # API Nitro em 0.0.0.0:3003
-pnpm build         # build de todos os workspaces
+pnpm build         # build local de todos os workspaces (não é o fluxo padrão de entrega)
 pnpm lint          # ESLint de todos os workspaces
 pnpm lint:fix      # corrige problemas autofixáveis de ESLint
 pnpm format        # Prettier nos fontes e configurações do monorepo
@@ -18,6 +18,10 @@ pnpm typecheck     # typecheck de todos os workspaces
 ```
 
 Pipeline de CI: `lint → format:check → typecheck → contracts:check → test:foundation → build`, além do job de banco isolado.
+
+Para apps web publicados na Vercel, o fluxo padrão é PR + CI; o merge em `main` dispara os deployments de produção. Builds locais completos não são o caminho padrão de entrega. A CI constrói os apps afetados; deployments Vercel de PR são ignorados conforme [publicação](docs/workflows/publicacao.md).
+
+Mudanças de schema são entregues separadamente no Supabase hospedado. O job de banco da CI usa uma stack isolada para testes e não aplica migrations remotas; conferir [entrega](docs/workflows/entrega.md). Deploy Vercel e migration Supabase são operações independentes.
 
 ## Estado atual do produto
 

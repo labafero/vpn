@@ -1,8 +1,9 @@
 # Ambientes e serviços
 
-Estado revalidado em 31 de outubro de 2026. Conta, vínculo e saúde remota
-mudam; consulte Vercel e Supabase CLI antes de operar e nunca registre valores
-de credenciais.
+Contas, vínculos e estado remoto mudam; consulte Vercel e Supabase CLI antes de
+operar e nunca registre valores de credenciais. O estado de deployments e o
+alinhamento de migrations são transitórios: revalide-os na plataforma/CLI em vez
+de confiar em observações antigas deste arquivo.
 
 ## Local
 
@@ -24,9 +25,9 @@ Equipe `anilson-lopes-projects`; os projetos estão vinculados ao repositório
 | Sentry     | `vpn-sentry`  | `vpn-sentry.labafero.com`  |
 
 Os domínios de produção usam autenticação VPN própria; a proteção dos previews
-permanece ativa. Em 31/10, Monitor e Sentry estavam READY. A interface do
-Monitor exige autenticação. Deployments de produção são direcionados por app;
-publicar um deles não autoriza publicar os demais.
+permanece ativa. A interface do Monitor exige autenticação. Deployments de
+produção são direcionados por app; publicar um deles não autoriza publicar os
+demais.
 
 Deployments Git automáticos estão habilitados somente para `main` nos quatro
 projetos Vercel; o `ignoreCommand` cancela builds de preview e deixa a produção
@@ -52,26 +53,27 @@ Variáveis privadas ficam somente no projeto Sentry:
 
 ## Supabase
 
-Projeto `VPN_RP`, ref `zxzigoaddoslkokbzmyc`, região `us-east-2`. Em 31/10, as
-migrations locais e remotas estavam alinhadas, incluindo persistência, chaves
-individuais e processamento de clips. Postgres 17.6.1.155 na última leitura.
+Projeto `VPN_RP`, ref `zxzigoaddoslkokbzmyc`, região `us-east-2`. Antes de
+qualquer alteração, revalidar a ref vinculada e o estado das migrations com a
+Supabase CLI. A CI usa uma instância isolada para testes; ela não aplica
+migrations neste projeto hospedado.
 
-O cron `vpn-clip-processing` está ativo a cada minuto (`* * * * *`); cada
-chamada processa no máximo um clip e o worker mantém apenas uma análise ativa
-globalmente. O cron `vpn-clip-discovery` consulta clips a cada 5 minutos
-(`*/5 * * * *`). Os agendamentos podem ser conferidos com `SELECT jobid,jobname,
-schedule,active FROM cron.job` no projeto vinculado.
+A configuração registrada prevê `vpn-clip-processing` a cada minuto
+(`* * * * *`), com no máximo um clip por chamada e uma análise ativa global, e
+`vpn-clip-discovery` a cada 5 minutos (`*/5 * * * *`). Confirme `schedule` e
+`active` antes de assumir que os jobs estão executando, usando
+`SELECT jobid,jobname,schedule,active FROM cron.job` no projeto vinculado.
 A URL do worker, seu segredo e o bypass de proteção Vercel ficam no Vault sob os
 nomes `vpn_clip_worker_url`, `vpn_clip_worker_secret` e
-`vpn_vercel_cron_bypass`. A limpeza automática de submissões vencidas ainda não
-está agendada; a operação está descrita em
+`vpn_vercel_cron_bypass`. A operação para agendar a limpeza automática de
+submissões vencidas está descrita em
 [`schedule-clip-retention.sql`](../../supabase/operations/schedule-clip-retention.sql).
 O worker de descoberta usa `/api/internal/clips/discover`; seu SQL deriva essa
 rota da URL configurada para `/api/internal/clips/process` e compartilha o
 segredo e o bypass existentes.
 
-O cron de validação Twitch é separado do processamento de clips. A última
-observação em 31/10 retornou 503; isso não bloqueia o worker de clips.
+O cron de validação Twitch é separado do processamento de clips; verifique seu
+estado atual antes de diagnosticar qualquer falha.
 
 ## Twitch
 
