@@ -333,17 +333,19 @@ test('validation outage after refresh preserves rotated credential and counts fa
   expect(new Date(current!.credential!.expiresAt).getTime()).toBeGreaterThan(clock.getTime())
 })
 
-async function upgrade() {
+async function upgrade(capability = 'clip_download') {
   const { authorizationUrl } = await service.beginTwitchAuthorization(
     owner,
     {
       consentVersion: 'clip-processing-v1',
       consentAccepted: true,
-      capabilities: ['clip_download']
+      capabilities: [capability]
     },
     'browser-nonce'
   )
-  expect(new URL(authorizationUrl).searchParams.get('scope')).toBe('channel:manage:clips')
+  expect(new URL(authorizationUrl).searchParams.get('scope')).toBe(
+    capability === 'clip_create' ? 'clips:edit' : 'channel:manage:clips'
+  )
   return {
     code: 'upgrade-code',
     state: new URL(authorizationUrl).searchParams.get('state')!,
@@ -361,6 +363,15 @@ test('upgrade persists validated scopes and periodic refresh preserves the conne
   clock = new Date(clock.getTime() + 3600000)
   expect((await service.validateStoredConnections(clock)).expired).toBe(0)
   expect(current!.credential!.scopes).toEqual(scopes)
+})
+test('OBS clip creation can be authorized without granting clip download access', async () => {
+  await service.completeTwitchAuthorization(owner, await begin())
+  const connection = structuredClone(current!.connection)
+  const input = await upgrade('clip_create')
+  scopes = ['clips:edit']
+  await service.completeTwitchAuthorization(owner, input)
+  expect(current!.credential!.scopes).toEqual(scopes)
+  expect(current!.connection).toEqual(connection)
 })
 test.each(['identity', 'client', 'scope', 'disconnect'])(
   'failed upgrade %s preserves the existing credential',
@@ -392,7 +403,12 @@ test('OAuth refusal consumes state while preserving existing connection', async 
 })
 test('arbitrary scopes and premature clip creation cannot begin authorization', async () => {
   await service.completeTwitchAuthorization(owner, await begin())
-  for (const capabilities of [['channel:manage:clips'], ['clip_create'], []]) {
+  for (const capabilities of [
+    ['channel:manage:clips'],
+    ['clip_download', 'clip_create'],
+    ['invalid'],
+    []
+  ]) {
     await expect(
       service.beginTwitchAuthorization(
         owner,

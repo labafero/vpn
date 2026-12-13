@@ -51,10 +51,13 @@ para esse clip.
   imediata de análise.
 - Persistir estado e resultados mínimos: fonte do texto, versão das frases,
   IDs das regras, timestamps e evidência necessária à revisão.
-- A criação solicitada pelo agente exige conexão Twitch, escopo `channel:manage:clips`,
-  consentimento vigente de processamento de clips e frases habilitadas com a
-  mesma versão enviada pelo agente. Só persistir metadados do clip e detecções;
-  áudio e transcrição permanecem na máquina Windows.
+- A criação solicitada pelo plugin OBS exige conexão Twitch, consentimento vigente
+  de processamento de clips e frases habilitadas com a mesma versão enviada pelo
+  agente local. Clips recentes usam a API `Create Clip` e requerem `clips:edit`;
+  detecções atrasadas usam o ID do VOD ativo e requerem
+  `channel:manage:clips`. O Sentry resolve o ID do vídeo por `stream_id` da live;
+  não usa o ID da transmissão como `vod_id`. Só persiste metadados do clip e
+  detecções; áudio e transcrição permanecem na máquina do usuário.
 
 ## Histórias e critérios de aceite
 

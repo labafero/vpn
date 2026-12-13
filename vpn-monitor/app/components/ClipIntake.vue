@@ -4,6 +4,8 @@ import type { ClipConsent, ClipSubmission } from '@vpn/contracts'
 const props = defineProps<{ channelId: string }>()
 const consent = ref<ClipConsent | null>(null)
 const accepted = ref(false)
+const downloadAccepted = ref(false)
+const createAccepted = ref(false)
 const busy = ref(false)
 const loading = ref(true)
 const message = ref('')
@@ -27,7 +29,7 @@ async function refresh() {
   }
 }
 async function authorize() {
-  if (!accepted.value || busy.value) return
+  if (!downloadAccepted.value || busy.value) return
   busy.value = true
   message.value = ''
   success.value = false
@@ -48,6 +50,31 @@ async function authorize() {
   } catch {
     message.value =
       'Não foi possível solicitar a permissão Twitch. Seu vínculo permanece disponível.'
+    busy.value = false
+  }
+}
+async function authorizeCreate() {
+  if (!createAccepted.value || busy.value) return
+  busy.value = true
+  message.value = ''
+  success.value = false
+  try {
+    const result = await $fetch<{ authorizationUrl: string }>(
+      '/api/sentry/provider-connections/twitch/authorize',
+      {
+        method: 'POST',
+        headers,
+        body: {
+          consentVersion: 'clip-processing-v1',
+          consentAccepted: true,
+          capabilities: ['clip_create']
+        }
+      }
+    )
+    await navigateTo(result.authorizationUrl, { external: true })
+  } catch {
+    message.value =
+      'Não foi possível solicitar a permissão para clips do OBS. Seu vínculo permanece disponível.'
     busy.value = false
   }
 }
@@ -132,35 +159,54 @@ watch(() => props.channelId, refresh, { immediate: true })
     </p>
     <template v-else-if="consent">
       <p class="text-muted">
-        Para permitir o uso de clips, a Twitch solicitará a permissão de gerenciar clips
-        (channel:manage:clips), necessária ao download oficial. Esta permissão é separada do
-        monitoramento de sessões. O consentimento de envio manual permanece separado da captura
-        agendada.
+        O processamento de clips exige consentimento separado do monitoramento de sessões. A
+        detecção local do OBS pode criar clips recentes com clips:edit; para clips atrasados, usa
+        VOD com channel:manage:clips quando disponível.
       </p>
-      <template v-if="!consent.manualEnabled || !consent.canDownload">
+      <template v-if="!consent.manualEnabled">
         <UCheckbox
           v-model="accepted"
           :disabled="busy"
-          label="Autorizo o uso privado de clips enviados por mim (clip-processing-v1)."
-          description="Posso retirar este consentimento a qualquer momento. A VPN mantém referências e metadados; este envio não armazena vídeo."
+          label="Autorizo o processamento privado de clips do meu canal, incluindo detecções locais do OBS (clip-processing-v1)."
+          description="Posso retirar este consentimento a qualquer momento. A VPN mantém referências, metadados e detecções; o áudio e a transcrição local não são enviados."
         />
         <UButton
-          v-if="!consent.canDownload"
-          :disabled="!accepted"
-          :loading="busy"
-          @click="authorize"
-        >
-          Autorizar permissão na Twitch
-        </UButton>
-        <UButton
-          v-else
           :disabled="!accepted"
           :loading="busy"
           @click="setConsent(true)"
         >
-          Ativar envio manual
+          Ativar processamento de clips
         </UButton>
       </template>
+      <section
+        v-if="consent.manualEnabled && !consent.canDownload"
+        class="space-y-3 border-t border-default pt-4"
+        aria-labelledby="clip-download-permission-title"
+      >
+        <h3
+          id="clip-download-permission-title"
+          class="font-semibold"
+        >
+          Envio manual e captura agendada
+        </h3>
+        <p class="text-muted">
+          Essas funções precisam da permissão Twitch channel:manage:clips. A detecção local do OBS
+          pode funcionar com clips:edit sem conceder essa permissão de download.
+        </p>
+        <UCheckbox
+          v-model="downloadAccepted"
+          :disabled="busy"
+          label="Quero enviar e consultar clips do meu canal na VPN."
+          description="A Twitch solicitará channel:manage:clips."
+        />
+        <UButton
+          :disabled="!downloadAccepted"
+          :loading="busy"
+          @click="authorize"
+        >
+          Autorizar acesso a clips na Twitch
+        </UButton>
+      </section>
       <UForm
         v-if="consent.manualEnabled && consent.canDownload"
         :schema="schema"
@@ -189,6 +235,44 @@ watch(() => props.channelId, refresh, { immediate: true })
           Enviar clip
         </UButton>
       </UForm>
+      <section
+        v-if="consent.manualEnabled && !consent.canCreate"
+        class="space-y-3 border-t border-default pt-4"
+        aria-labelledby="obs-clip-permission-title"
+      >
+        <h3
+          id="obs-clip-permission-title"
+          class="font-semibold"
+        >
+          Clips por detecção local no OBS
+        </h3>
+        <p class="text-muted">
+          Com clips:edit, a Twitch pode criar um clip de até 60 segundos diretamente da live. Sem
+          essa permissão, o Sentry ainda pode tentar recortar o VOD com channel:manage:clips quando
+          ele estiver disponível. O Sentry recebe os IDs e as versões das frases-gatilho e seus
+          timestamps, não o áudio nem a transcrição local.
+        </p>
+        <UCheckbox
+          v-model="createAccepted"
+          :disabled="busy"
+          label="Autorizo clips:edit para criar clips recentes da minha live a partir de detecções locais do OBS."
+          description="A Twitch solicitará essa permissão adicional. Posso removê-la nas configurações de conexões da Twitch."
+        />
+        <UButton
+          :disabled="!createAccepted"
+          :loading="busy"
+          @click="authorizeCreate"
+        >
+          Autorizar clips do OBS na Twitch
+        </UButton>
+      </section>
+      <p
+        v-else-if="consent.manualEnabled && consent.canCreate"
+        class="text-sm text-success"
+        role="status"
+      >
+        Criação de clips por detecção do OBS autorizada na Twitch.
+      </p>
       <UButton
         v-if="consent.manualEnabled"
         color="error"

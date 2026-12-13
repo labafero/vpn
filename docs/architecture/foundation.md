@@ -68,6 +68,13 @@ Após o prazo de revogação, `canReconnect=true` permite nova autorização com
 
 Consentimento de clip não decorre de `monitoring-v1` ou `monitoring-v2`. O streamer autoriza separadamente o envio manual e/ou a captura agendada. Cada submissão aponta para `public.channels`; o Sentry deriva o dono por essa relação, sem confiar em um `owner_id` recebido do cliente. A chave `(channel_id, twitch_clip_id)` impede duplicatas. A ordem de fonte e os limites de execução estão no ADR-0003.
 
+O agente local do OBS envia apenas IDs/versionamento de frases e timestamps das
+detecções. Clips recentes usam a criação de clip da live e exigem a concessão
+Twitch `clips:edit`; clips atrasados usam o VOD ativo e exigem
+`channel:manage:clips`. A concessão é incremental e não decorre do consentimento
+de processamento. Para o VOD, o Sentry resolve o ID do vídeo (`id`) pelo ID da
+transmissão (`stream_id`) e nunca passa o ID da transmissão como `vod_id`.
+
 Uma referência entra na fila durável e é transcrita pela OpenAI com a chave central do Sentry; se ela não estiver configurada, usa a chave pessoal do dono. Sem ambas, fica em `needs_openai_key` até haver uma chave. A fila é limitada a três pendências por canal e cinco globalmente; um clip é processado por vez, com até três tentativas. Não guardar MP4, áudio, transcrição ou URL temporária da Twitch. Detecções mantêm somente frase, origem e timestamps. Estados terminais mantêm metadados mínimos por 90 dias depois de `finished_at`; a rotina `private.purge_expired_clip_submissions` remove submissões vencidas em cascade. Agendamento da limpeza e do worker requer ativação operacional separada.
 
 Somente o dono aprova clips no estado `completed`. A API de sessão retorna ao

@@ -2,6 +2,8 @@ import { FoundationError } from './api-error'
 import type { ClipAccess } from './clip-repository'
 import { decryptTokens } from './token-crypto'
 
+export const TWITCH_LIVE_CLIP_DURATION_SECONDS = 60
+
 export type ClipMetadata = {
   id: string
   broadcasterId: string
@@ -136,7 +138,7 @@ export function createTwitchClipsGateway(
         `streams?user_id=${encodeURIComponent(access.broadcasterId)}`,
         access
       )
-      if (!streams.data.length) throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE')
+      if (!streams.data.length) throw new FoundationError(503, 'CLIP_LIVE_UNAVAILABLE')
       const stream = streams.data[0] as Record<string, unknown> | null
       const startedAt = typeof stream?.started_at === 'string' ? Date.parse(stream.started_at) : NaN
       if (
@@ -149,10 +151,24 @@ export function createTwitchClipsGateway(
       )
         throw new FoundationError(503)
 
+      const videos = await request(
+        `videos?user_id=${encodeURIComponent(access.broadcasterId)}&type=archive&first=100`,
+        access
+      )
+      const activeVod = videos.data.find(
+        (video) =>
+          video &&
+          typeof video === 'object' &&
+          (video as Record<string, unknown>).type === 'archive' &&
+          (video as Record<string, unknown>).user_id === access.broadcasterId &&
+          (video as Record<string, unknown>).stream_id === stream.id &&
+          typeof (video as Record<string, unknown>).id === 'string' &&
+          /^\d+$/.test((video as Record<string, unknown>).id as string)
+      ) as Record<string, unknown> | undefined
+      if (!activeVod) throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE')
+
       return {
-        // Twitch documents that Create Clip From VOD also accepts the ID of
-        // the active stream, whose VOD is being created as the broadcast runs.
-        id: stream.id,
+        id: activeVod.id as string,
         streamStartedAtMs: startedAt,
         duration: Math.floor((Date.now() - startedAt) / 1000)
       }
@@ -171,22 +187,30 @@ export function createTwitchClipsGateway(
       try {
         return await createClip(`videos/clips?${params}`, access)
       } catch (error) {
-        if (error instanceof FoundationError && error.statusCode === 404)
+        if (
+          error instanceof FoundationError &&
+          (error.statusCode === 404 || error.diagnostics.providerStatus === 400)
+        )
           throw new FoundationError(503, 'CLIP_VOD_UNAVAILABLE', error.diagnostics)
         throw error
       }
     },
     async createLiveClip(access: ClipAccess): Promise<string> {
-      if (!access.credential || !config.clientId || !access.scopes.includes('channel:manage:clips'))
-        throw new FoundationError(403)
+      if (!access.credential || !config.clientId) throw new FoundationError(503)
+      if (!access.scopes.includes('clips:edit'))
+        throw new FoundationError(403, 'CLIP_CREATE_PERMISSION_REQUIRED')
+      const params = new URLSearchParams({
+        broadcaster_id: access.broadcasterId,
+        duration: String(TWITCH_LIVE_CLIP_DURATION_SECONDS)
+      })
       try {
-        return await createClip(
-          `clips?broadcaster_id=${encodeURIComponent(access.broadcasterId)}`,
-          access
-        )
+        return await createClip(`clips?${params.toString()}`, access)
       } catch (error) {
-        if (error instanceof FoundationError && error.statusCode === 404)
-          throw new FoundationError(503, undefined, error.diagnostics)
+        if (
+          error instanceof FoundationError &&
+          (error.statusCode === 404 || error.diagnostics.providerStatus === 400)
+        )
+          throw new FoundationError(503, 'CLIP_LIVE_UNAVAILABLE', error.diagnostics)
         throw error
       }
     },

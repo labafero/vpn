@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { createClipIngestionService, parseTwitchClipUrl } from '../server/utils/clip-ingestion'
 import { FoundationError, toApiError } from '../server/utils/api-error'
 import type { ClipAccess, ClipRepository } from '../server/utils/clip-repository'
@@ -16,12 +16,13 @@ let clipDuration: number
 let captureMs: number
 let stalePhrase: boolean
 let vodCreations: number
+let clipMetadataUnavailable: boolean
 beforeEach(() => {
   access = {
     consentRevision: 'revision',
     connectionId: 'connection',
     broadcasterId: '123',
-    scopes: ['channel:manage:clips'],
+    scopes: ['channel:manage:clips', 'clips:edit'],
     credential: {} as never,
     connected: true,
     consent: {
@@ -47,9 +48,10 @@ beforeEach(() => {
   clipVideo = '100'
   clipStart = 84
   clipDuration = 16
-  captureMs = Date.now() - 10000
+  captureMs = Date.now() - 120000
   stalePhrase = false
   vodCreations = 0
+  clipMetadataUnavailable = false
   const repo: ClipRepository = {
     existing: async (_owner, _channel, id) => {
       const row = saved.get(id)
@@ -95,6 +97,7 @@ beforeEach(() => {
   service = createClipIngestionService(
     repo,
     async (id) => {
+      if (clipMetadataUnavailable) throw new FoundationError(404)
       if (revokeDuringFetch) access.consent.manualEnabled = false
       return {
         id,
@@ -104,7 +107,7 @@ beforeEach(() => {
         videoId: id === 'VodClip' ? clipVideo : '',
         vodOffset: id === 'VodClip' ? clipStart : null,
         createdAt: '2026-10-18T00:00:00Z',
-        duration: id === 'VodClip' ? clipDuration : 12,
+        duration: id === 'VodClip' ? clipDuration : 60,
         language: 'pt',
         viewCount: 1
       }
@@ -229,11 +232,40 @@ test('local trigger creates a Twitch clip and persists local evidence without tr
       {
         phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
         phraseVersion: 2,
-        startMs: 2000,
-        endMs: 4000
+        startMs: expect.any(Number),
+        endMs: expect.any(Number)
       }
     ]
   })
+  const detection = (localEvidence as { detections: { startMs: number; endMs: number }[] })
+    .detections[0]!
+  expect(detection.startMs).toBeGreaterThan(49900)
+  expect(detection.startMs).toBeLessThanOrEqual(50000)
+  expect(detection.endMs).toBeGreaterThan(51900)
+  expect(detection.endMs).toBeLessThanOrEqual(52000)
+})
+
+test('recent timestamped local trigger creates a live clip and keeps its phrase time', async () => {
+  captureMs = Date.now() - 8000
+  await expect(
+    service.createFromLive('owner', 'channel', timestampedTrigger())
+  ).resolves.toMatchObject({ id: 'local-submission' })
+  expect(vodCreations).toBe(0)
+  expect(localEvidence).toMatchObject({
+    metadata: { id: 'LiveClip', broadcasterId: '123' },
+    detections: [
+      {
+        phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
+        startMs: expect.any(Number),
+        endMs: expect.any(Number)
+      }
+    ]
+  })
+  const detection = (localEvidence as { detections: { startMs: number; endMs: number }[] })
+    .detections[0]!
+  expect(detection.startMs).toBeGreaterThan(40000)
+  expect(detection.endMs).toBeGreaterThan(detection.startMs)
+  expect(detection.endMs).toBeLessThan(50000)
 })
 
 test('local trigger validates consent and phrase timing before clip creation', async () => {
@@ -256,6 +288,50 @@ test('local trigger validates consent and phrase timing before clip creation', a
       ]
     })
   ).rejects.toMatchObject({ statusCode: 403 })
+})
+
+test('local trigger without the live clip scope fails before contacting Twitch', async () => {
+  access.scopes = ['channel:manage:clips']
+  await expect(
+    service.createFromLive('owner', 'channel', {
+      segmentDurationSeconds: 8,
+      detections: [
+        {
+          phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
+          phraseVersion: 2,
+          segmentStartSeconds: 3,
+          segmentEndSeconds: 5
+        }
+      ]
+    })
+  ).rejects.toMatchObject({ statusCode: 403, code: 'CLIP_CREATE_PERMISSION_REQUIRED' })
+  expect(localEvidence).toBeNull()
+})
+
+test('waits the Twitch documented 60 seconds before timing out metadata', async () => {
+  vi.useFakeTimers()
+  try {
+    clipMetadataUnavailable = true
+    const request = service.createFromLive('owner', 'channel', {
+      segmentDurationSeconds: 8,
+      detections: [
+        {
+          phraseId: '8e2e2c1a-c198-4a6c-829c-2e63753186c1',
+          phraseVersion: 2,
+          segmentStartSeconds: 3,
+          segmentEndSeconds: 5
+        }
+      ]
+    })
+    const rejection = expect(request).rejects.toMatchObject({
+      statusCode: 503,
+      code: 'CLIP_METADATA_TIMEOUT'
+    })
+    await vi.advanceTimersByTimeAsync(60000)
+    await rejection
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 function timestampedTrigger() {

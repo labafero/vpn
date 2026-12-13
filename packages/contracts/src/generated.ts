@@ -459,7 +459,7 @@ export interface components {
             triggers?: components["schemas"]["ClipTriggerPhrase"][];
         };
         /**
-         * @description clip_create é reservado à captura agendada, ainda indisponível.
+         * @description clip_create autoriza clips recentes por detecção local do OBS via clips:edit; clip_download autoriza leitura de clips e criação a partir de VOD via channel:manage:clips.
          * @enum {string}
          */
         ClipCapability: "clip_download" | "clip_create";
@@ -486,6 +486,7 @@ export interface components {
             /** Format: date-time */
             scheduledHistoryRevokedAt: string | null;
             canDownload: boolean;
+            canCreate: boolean;
         };
         ClipConsentRequest: {
             /** @constant */
