@@ -21,6 +21,8 @@ revisada por uma pessoa; o app também fornece overlays autocontidos para OBS.
 - Ferramentas editoriais de valores de mercado com histórico por série e
   visualização de stocks em overlay, quando houver cotação aplicável.
 - Overlays de OBS com rotas simples, leves e independentes do dashboard.
+- Cenas predefinidas para as rotas de overlay, adicionadas pelo plugin VPN para
+  OBS sem copiar URLs manualmente.
 - Identidade visual por cidade baseada em `city_config.cor_primaria` e no mapa
   estático de cores do app.
 

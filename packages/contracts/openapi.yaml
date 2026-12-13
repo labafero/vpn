@@ -80,6 +80,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+  /agent-sessions:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: createObsAgentCredential
+      summary: Emite uma credencial local do OBS limitada a um canal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObsAgentCredentialRequest' }
+      responses:
+        '200':
+          description: Credencial emitida uma única vez
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsAgentCredential' }
+        '400':
+          description: Solicitação inválida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '401':
+          description: Não autenticado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '403':
+          description: Canal não pertence ao usuário ou não está conectado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /agent-sessions/current:
+    delete:
+      security: [{ bearerAuth: [] }]
+      operationId: revokeCurrentObsAgentCredential
+      summary: Revoga a credencial local deste OBS
+      responses:
+        '204': { description: Credencial revogada }
+        '401':
+          description: Credencial ausente ou revogada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
   /me/openai-credential:
     get:
       security: [{ bearerAuth: [] }]
@@ -958,7 +1001,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: JWT
+      description: JWT Supabase ou credencial do OBS restrita ao canal pareado.
   schemas:
     ObsOverlayAccess:
       type: object
@@ -969,6 +1012,23 @@ components:
         legacy:
           type: boolean
           description: Existe uma chave ativa anterior que ainda pode ser salva pelo dono.
+    ObsAgentCredentialRequest:
+      type: object
+      additionalProperties: false
+      required: [channelId]
+      properties:
+        channelId: { type: string, format: uuid }
+    ObsAgentCredential:
+      type: object
+      additionalProperties: false
+      required: [token, userId, channelId]
+      properties:
+        token:
+          type: string
+          pattern: '^vpnobs_[A-Za-z0-9_-]{43}$'
+          description: Credencial de canal, retornada apenas durante o pareamento e guardada localmente pelo OBS.
+        userId: { type: string, format: uuid }
+        channelId: { type: string, format: uuid }
     ObsSessionPage:
       type: object
       additionalProperties: false

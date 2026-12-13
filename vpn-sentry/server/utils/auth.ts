@@ -1,6 +1,7 @@
 import { getHeader, type H3Event } from 'h3'
 import type { Me } from '@vpn/contracts'
 import { FoundationError } from './api-error'
+import { isObsAgentToken, resolveObsAgentCredential } from './obs-agent-credentials'
 import { getFoundationRepository } from './private-database'
 
 export async function validateVpnIdentity(
@@ -67,4 +68,39 @@ export function requireVpnUser(event: H3Event): Promise<Me> {
       return getFoundationRepository().sessionActive(userId, sessionId)
     }
   )
+}
+
+export async function requireVpnChannelUser(event: H3Event, channelId: string): Promise<Me> {
+  const authorization = getHeader(event, 'authorization')
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : undefined
+  if (!token?.startsWith('vpnobs_')) return requireVpnUser(event)
+
+  if (!isObsAgentToken(token)) throw new FoundationError(401)
+  const credential = await resolveObsAgentCredential(token)
+  if (credential.channelId !== channelId) throw new FoundationError(403)
+  return {
+    userId: credential.userId,
+    role: await getFoundationRepository().getRole(credential.userId)
+  }
+}
+
+export async function requireObsAgentCredential(event: H3Event) {
+  const authorization = getHeader(event, 'authorization')
+  const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : undefined
+  if (!isObsAgentToken(token)) throw new FoundationError(401)
+  return { ...(await resolveObsAgentCredential(token)), token }
+}
+
+export function requireVpnSessionId(event: H3Event): string {
+  const authorization = getHeader(event, 'authorization')
+  try {
+    const payload = JSON.parse(
+      Buffer.from(authorization?.slice(7).split('.')[1] || '', 'base64url').toString('utf8')
+    ) as { session_id?: string }
+    if (payload.session_id && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(payload.session_id))
+      return payload.session_id
+  } catch {
+    // The caller has already verified the Supabase bearer token.
+  }
+  throw new FoundationError(401)
 }
