@@ -30,6 +30,18 @@
 - Baixar mídia para transcrição OpenAI, processá-la temporariamente e removê-la
   em sucesso ou falha. Não persistir a transcrição completa.
 - Persistir apenas gatilhos, origem e timestamps necessários à revisão humana.
+- Para uma detecção local recente, criar um clip de até 60 segundos diretamente
+  da live com `clips:edit`. A janela recente reserva margem para a latência entre
+  a captura OBS e a publicação da Twitch. Para detecções mais antigas, criar o
+  clip a partir do VOD em gravação, com `channel:manage:clips`; localizar o ID do
+  vídeo pelo `stream_id` da live, pois o ID do vídeo e o da transmissão são
+  valores diferentes. Se a Twitch não estiver gravando o VOD ou ainda não tiver
+  disponibilizado o trecho, retornar um erro explícito sem criar evidência
+  incompleta.
+- A criação de clip na Twitch é assíncrona. Consultar o ID retornado por até 60
+  segundos antes de registrar falha por timeout, conforme a API oficial.
+  Referências: [Clips API](https://dev.twitch.tv/docs/api/reference/clips) e
+  [Videos API](https://dev.twitch.tv/docs/api/reference/videos).
 - O dono configura frases-gatilho por canal; não há frases padrão. Cada job usa
   um snapshot das frases habilitadas e cada detecção preserva o ID, a versão e o
   texto daquela configuração, sem reescrever evidências após edições.

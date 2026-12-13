@@ -133,15 +133,17 @@ export function createTwitchOAuthService(
     ) {
       validateConfig()
       const upgrade = consent.consentVersion === 'clip-processing-v1'
+      const capability =
+        consent.capabilities?.length === 1
+          ? (consent.capabilities[0] as keyof typeof clipCapabilityScopes)
+          : null
+      const capabilityScope = capability ? clipCapabilityScopes[capability] : null
       if (
         !browserNonce ||
         consent.consentAccepted !== true ||
         (!upgrade &&
           (consent.consentVersion !== 'monitoring-v1' || consent.capabilities !== undefined)) ||
-        (upgrade &&
-          (!Array.isArray(consent.capabilities) ||
-            consent.capabilities.length !== 1 ||
-            consent.capabilities[0] !== 'clip_download'))
+        (upgrade && (!capability || !capabilityScope))
       )
         throw new FoundationError(400)
       const current = await repository.getConnection(user.userId)
@@ -152,7 +154,7 @@ export function createTwitchOAuthService(
       )
         throw new FoundationError(409)
       const requiredScopes = upgrade
-        ? [...new Set([...(current!.credential!.scopes ?? []), clipCapabilityScopes.clip_download])]
+        ? [...new Set([...(current!.credential!.scopes ?? []), capabilityScope!])]
         : []
       const state = randomBytes(32).toString('base64url')
       await repository.createAuthorization({

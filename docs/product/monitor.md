@@ -30,23 +30,18 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
 - Configurar frases-gatilho por canal, ativar/desativar e editar regras. A página
   de detalhe do clip apresenta metadados, origem e timestamps das evidências;
   cada detecção preserva a versão da frase usada.
-- O agente Windows opcional captura o loopback do áudio do jogo e pode capturar
-  também o microfone como entrada separada; as fontes são misturadas localmente.
-  Ele transcreve com Whisper local e solicita clips Twitch para frases
-  configuradas. Nos pedidos que incluem o horário do fim da captura, o Sentry
-  solicita um recorte do VOD da transmissão atual com margens de 10 segundos
-  antes da primeira detecção e 5 segundos depois da última, respeitando o início
-  da transmissão. O recorte usa o horário de início da live informado pela
-  Twitch e pode variar alguns segundos. Se o VOD ainda não estiver disponível
-  ou não cobrir o trecho, o pedido informa a falha sem agendar nova tentativa.
-  A detecção mostra origem `Whisper local` e timestamps relativos ao início
-  do clip. O link aponta para o VOD selecionado, usando o início informado
-  pela Twitch quando disponível. Áudio e transcrição integral ficam no agente.
-- O agente lembra os dispositivos e o modelo Whisper escolhidos. Na conta
-  Windows atual, o usuário pode optar por lembrar a autorização de captura
-  local e a conexão VPN protegida pelo sistema. A captura começa somente após
-  o usuário iniciar o monitoramento. Desmarcar a autorização interrompe a
-  captura, e desconectar remove a sessão local do agente.
+- O plugin OBS captura somente os canais de áudio que o streamer selecionar e
+  executa Whisper local. O Sentry recebe os IDs e as versões das frases-gatilho
+  detectadas e seus timestamps, não o áudio nem a transcrição integral. Detecções recentes podem criar clips de até
+  60 segundos pela API de live da Twitch com `clips:edit`; detecções mais antigas
+  usam `Create Clip From VOD` com o ID real do vídeo, resolvido pelo `stream_id`
+  da transmissão ativa. Esse caminho exige `channel:manage:clips` e que a Twitch
+  esteja gravando o VOD. Se o VOD ou o trecho solicitado não estiver disponível,
+  o pedido informa a falha sem agendar uma tentativa automática. A evidência
+  guarda timestamps relativos ao clip e não persiste áudio ou transcrição local.
+- O plugin OBS lembra as fontes de áudio e o modelo Whisper escolhidos. A
+  autorização local fica protegida pelo sistema operacional. Desconectar a conta
+  revoga a credencial limitada do agente local.
 - Consolidar `/clips` nas abas Clipes, Gatilhos, Chave OpenAI e Captura agendada
   e histórico. A lista permite filtrar por estado e modo de captura e buscar por
   título no conjunto completo paginado; `/clips/gatilhos` redireciona para a aba

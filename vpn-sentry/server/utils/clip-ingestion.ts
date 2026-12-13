@@ -1,6 +1,26 @@
 import { FoundationError } from './api-error'
 import type { ClipAccess, ClipRepository } from './clip-repository'
+import { TWITCH_LIVE_CLIP_DURATION_SECONDS } from './twitch-clips'
 import type { ClipMetadata, createTwitchClipsGateway } from './twitch-clips'
+
+const TWITCH_LIVE_CLIP_FUTURE_SECONDS = 5
+const TWITCH_LIVE_CLIP_SAFETY_SECONDS = 10
+// The live API publishes a clip ending about five seconds after the request.
+// Keep ten seconds of margin inside Twitch's 60-second maximum duration.
+const TWITCH_LIVE_CLIP_MAX_DETECTION_AGE_MS =
+  (TWITCH_LIVE_CLIP_DURATION_SECONDS -
+    TWITCH_LIVE_CLIP_FUTURE_SECONDS -
+    TWITCH_LIVE_CLIP_SAFETY_SECONDS) *
+  1000
+
+function clipConsentResponse(access: ClipAccess) {
+  const connectedWithCredential = access.connected && Boolean(access.credential)
+  return {
+    ...access.consent,
+    canDownload: connectedWithCredential && access.scopes.includes('channel:manage:clips'),
+    canCreate: connectedWithCredential && access.scopes.includes('clips:edit')
+  }
+}
 
 export function parseTwitchClipUrl(input: unknown) {
   if (typeof input !== 'string' || input.length > 2048 || /[\\\s]/.test(input))
@@ -26,6 +46,32 @@ export function requireClipAccess(
     (consent && (!access.consent.manualEnabled || access.consent.revokedAt))
   )
     throw new FoundationError(403)
+}
+export type LocalClipMode = 'live' | 'vod'
+
+export function requireClipProcessingConsent(
+  access: ClipAccess | null
+): asserts access is ClipAccess {
+  if (
+    !access ||
+    !access.connected ||
+    !access.credential ||
+    !access.consent.manualEnabled ||
+    access.consent.revokedAt
+  )
+    throw new FoundationError(403)
+}
+
+export function requireLocalClipAccess(
+  access: ClipAccess | null,
+  mode: LocalClipMode
+): asserts access is ClipAccess {
+  requireClipProcessingConsent(access)
+  const scope = mode === 'live' ? 'clips:edit' : 'channel:manage:clips'
+  if (!access.scopes.includes(scope))
+    throw mode === 'live'
+      ? new FoundationError(403, 'CLIP_CREATE_PERMISSION_REQUIRED')
+      : new FoundationError(403, 'CLIP_VOD_PERMISSION_REQUIRED')
 }
 export function requireScheduledClipAccess(
   access: ClipAccess | null
@@ -100,8 +146,8 @@ export function createClipIngestionService(
   createLiveClip?: (access: ClipAccess) => Promise<string>,
   vodGateway?: Pick<ReturnType<typeof createTwitchClipsGateway>, 'getLiveVod' | 'createVodClip'>
 ) {
-  async function waitForClip(id: string, access: ClipAccess, vod = false) {
-    const deadline = Date.now() + 15000
+  async function waitForClip(id: string, access: ClipAccess) {
+    const deadline = Date.now() + 60000
     while (true) {
       try {
         const metadata = await fetchClip(id, access)
@@ -109,7 +155,7 @@ export function createClipIngestionService(
         return metadata
       } catch (error) {
         if (!(error instanceof FoundationError) || error.statusCode !== 404) throw error
-        if (Date.now() >= deadline) throw vod ? new FoundationError(503) : error
+        if (Date.now() >= deadline) throw new FoundationError(503, 'CLIP_METADATA_TIMEOUT')
         await new Promise((resolve) => setTimeout(resolve, 1000))
       }
     }
@@ -156,10 +202,7 @@ export function createClipIngestionService(
     async getConsent(owner: string, channel: string) {
       const access = await repository.read(owner, channel)
       if (!access) throw new FoundationError(403)
-      return {
-        ...access.consent,
-        canDownload: access.connected && access.scopes.includes('channel:manage:clips')
-      }
+      return clipConsentResponse(access)
     },
     async setConsent(owner: string, channel: string, body: unknown) {
       strictBody(body, [
@@ -201,10 +244,7 @@ export function createClipIngestionService(
           channel,
           body.scheduledHistoryEnabled
         )
-        return {
-          ...access.consent,
-          canDownload: access.connected && access.scopes.includes('channel:manage:clips')
-        }
+        return clipConsentResponse(access)
       }
       if (
         scheduled &&
@@ -246,10 +286,7 @@ export function createClipIngestionService(
       const access = scheduled
         ? await repository.setScheduledConsent(owner, channel, body.scheduledEnabled as boolean)
         : await repository.setConsent(owner, channel, body.manualEnabled as boolean)
-      return {
-        ...access.consent,
-        canDownload: access.connected && access.scopes.includes('channel:manage:clips')
-      }
+      return clipConsentResponse(access)
     },
     async submit(owner: string, channel: string, body: unknown) {
       strictBody(body, ['url'])
@@ -313,14 +350,27 @@ export function createClipIngestionService(
         repository.read(owner, channel)
       )
       const authorizedAccess = await trackClipTriggerStage('validate_access', async () => {
-        requireClipAccess(access)
+        requireClipProcessingConsent(access)
         return access
       })
-      if (capturedAtMs !== null) {
+      const segmentStartAtMs = (capturedAtMs ?? Date.now()) - segmentDurationSeconds * 1000
+      const earliestDetectionAtMs =
+        segmentStartAtMs + Math.min(...detections.map((item) => item.segmentStartSeconds * 1000))
+      const oldestDetectionAgeMs = Math.max(0, Date.now() - earliestDetectionAtMs)
+      const mode: LocalClipMode =
+        capturedAtMs === null ||
+        (oldestDetectionAgeMs <= TWITCH_LIVE_CLIP_MAX_DETECTION_AGE_MS &&
+          authorizedAccess.scopes.includes('clips:edit'))
+          ? 'live'
+          : 'vod'
+
+      requireLocalClipAccess(authorizedAccess, mode)
+      if (mode === 'vod') {
         if (!vodGateway) throw new FoundationError(503)
         const vod = await trackClipTriggerStage('get_live_vod', () =>
           vodGateway.getLiveVod(authorizedAccess)
         )
+        if (capturedAtMs === null) throw new FoundationError(400)
         const segmentStart = (capturedAtMs - vod.streamStartedAtMs) / 1000 - segmentDurationSeconds
         const earliest =
           segmentStart + Math.min(...detections.map((item) => item.segmentStartSeconds))
@@ -331,7 +381,7 @@ export function createClipIngestionService(
         const startOffset = Math.max(0, Math.floor(earliest - 10), endOffset - 60)
         if (endOffset > vod.duration) throw new FoundationError(503, 'CLIP_VOD_RANGE_UNAVAILABLE')
         const currentAccess = await trackClipTriggerStage('validate_local_evidence', () =>
-          repository.validateLocalEvidence(owner, channel, detections, authorizedAccess)
+          repository.validateLocalEvidence(owner, channel, detections, authorizedAccess, mode)
         )
         const clipId = await trackClipTriggerStage('create_vod_clip', () =>
           vodGateway.createVodClip(currentAccess, {
@@ -342,7 +392,7 @@ export function createClipIngestionService(
           })
         )
         const metadata = await trackClipTriggerStage('wait_for_clip_metadata', () =>
-          waitForClip(clipId, currentAccess, true)
+          waitForClip(clipId, currentAccess)
         )
         // Get Clips reports the start offset, whereas Create Clip From VOD takes the end.
         const actualStart = metadata.vodOffset ?? endOffset - metadata.duration
@@ -374,31 +424,33 @@ export function createClipIngestionService(
               ),
               endMs: Math.round((segmentStart + detection.segmentEndSeconds - actualStart) * 1000)
             })),
-            currentAccess
+            currentAccess,
+            mode
           )
         )
       }
       if (!createLiveClip) throw new FoundationError(503)
+      const currentAccess = await trackClipTriggerStage('validate_local_evidence', () =>
+        repository.validateLocalEvidence(owner, channel, detections, authorizedAccess, mode)
+      )
+      const clipRequestedAtMs = Date.now()
       const clipId = await trackClipTriggerStage('create_live_clip', () =>
-        createLiveClip(authorizedAccess)
+        createLiveClip(currentAccess)
       )
       const metadata = await trackClipTriggerStage('wait_for_clip_metadata', () =>
-        waitForClip(clipId, authorizedAccess)
+        waitForClip(clipId, currentAccess)
       )
-      const publishedAfterCallMs = 5000
+      const publishedAfterCallMs = TWITCH_LIVE_CLIP_FUTURE_SECONDS * 1000
+      const clipEndMs = Math.max(0, metadata.duration * 1000 - publishedAfterCallMs)
       const mapped = detections.map((detection) => {
-        const clipEndMs = Math.max(0, metadata.duration * 1000 - publishedAfterCallMs)
-        const ageAtRequestMs = segmentDurationSeconds * 1000 - detection.segmentEndSeconds * 1000
-        const endMs = Math.max(0, Math.min(clipEndMs, clipEndMs - ageAtRequestMs))
-        const startMs = Math.max(
-          0,
-          Math.min(
-            endMs,
-            clipEndMs -
-              ageAtRequestMs -
-              (detection.segmentEndSeconds - detection.segmentStartSeconds) * 1000
-          )
-        )
+        const phraseStartAtMs = segmentStartAtMs + detection.segmentStartSeconds * 1000
+        const phraseEndAtMs = segmentStartAtMs + detection.segmentEndSeconds * 1000
+        const ageAtPhraseStartMs = Math.max(0, clipRequestedAtMs - phraseStartAtMs)
+        const ageAtPhraseEndMs = Math.max(0, clipRequestedAtMs - phraseEndAtMs)
+        const startMs = clipEndMs - ageAtPhraseStartMs
+        const endMs = clipEndMs - ageAtPhraseEndMs
+        if (startMs < 0 || endMs < startMs || endMs > metadata.duration * 1000)
+          throw new FoundationError(503, 'CLIP_LIVE_RANGE_UNAVAILABLE')
         return {
           phraseId: detection.phraseId,
           phraseVersion: detection.phraseVersion,
@@ -407,7 +459,7 @@ export function createClipIngestionService(
         }
       })
       return trackClipTriggerStage('persist_clip_evidence', () =>
-        repository.insertLocalEvidence(owner, channel, metadata, mapped, authorizedAccess)
+        repository.insertLocalEvidence(owner, channel, metadata, mapped, currentAccess, mode)
       )
     }
   }

@@ -2,7 +2,12 @@ import type postgres from 'postgres'
 import { createHash } from 'node:crypto'
 import { FoundationError } from './api-error'
 import { getFoundationDatabase, type Credential } from './private-database'
-import { requireClipAccess, requireScheduledClipAccess } from './clip-ingestion'
+import {
+  requireClipAccess,
+  requireLocalClipAccess,
+  requireScheduledClipAccess,
+  type LocalClipMode
+} from './clip-ingestion'
 import type { ClipMetadata } from './twitch-clips'
 
 export type ClipConsent = {
@@ -89,14 +94,16 @@ export type ClipRepository = {
     owner: string,
     channel: string,
     detections: ClipPhraseReference[],
-    previous: ClipAccess
+    previous: ClipAccess,
+    mode: LocalClipMode
   ) => Promise<ClipAccess>
   insertLocalEvidence: (
     owner: string,
     channel: string,
     metadata: ClipMetadata,
     detections: LocalClipDetection[],
-    previous: ClipAccess
+    previous: ClipAccess,
+    mode: LocalClipMode
   ) => Promise<{ id: string; state: string; duplicate: boolean }>
   list: (
     owner: string,
@@ -116,10 +123,11 @@ export function createClipRepository(sql: postgres.Sql): ClipRepository {
     tx: postgres.TransactionSql,
     owner: string,
     channel: string,
-    previous: ClipAccess
+    previous: ClipAccess,
+    mode: LocalClipMode
   ) {
     const access = await read(tx, owner, channel)
-    requireClipAccess(access)
+    requireLocalClipAccess(access, mode)
     if (
       access.connectionId !== previous.connectionId ||
       access.broadcasterId !== previous.broadcasterId ||
@@ -417,15 +425,15 @@ export function createClipRepository(sql: postgres.Sql): ClipRepository {
         if (!existing[0]) throw new FoundationError(503)
         return { id: existing[0].id, state: existing[0].state, duplicate: true }
       }),
-    validateLocalEvidence: (owner, channel, detections, previous) =>
+    validateLocalEvidence: (owner, channel, detections, previous, mode) =>
       authorized(owner, async (tx) => {
-        const access = await readLocalAccess(tx, owner, channel, previous)
+        const access = await readLocalAccess(tx, owner, channel, previous, mode)
         await readMatchingPhrases(tx, channel, detections)
         return access
       }),
-    insertLocalEvidence: (owner, channel, clip, detections, previous) =>
+    insertLocalEvidence: (owner, channel, clip, detections, previous, mode) =>
       authorized(owner, async (tx) => {
-        const access = await readLocalAccess(tx, owner, channel, previous)
+        const access = await readLocalAccess(tx, owner, channel, previous, mode)
         if (clip.broadcasterId !== access.broadcasterId) throw new FoundationError(403)
         const existing = await tx`SELECT id,state FROM private.clip_submissions
           WHERE channel_id=${channel} AND twitch_clip_id=${clip.id}`

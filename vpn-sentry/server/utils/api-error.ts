@@ -17,6 +17,13 @@ const messages = {
 } as const
 
 const clipVodErrors = {
+  CLIP_CREATE_PERMISSION_REQUIRED:
+    'Autorize a criação de clips na Twitch na página Clips do Monitor.',
+  CLIP_VOD_PERMISSION_REQUIRED:
+    'Autorize o gerenciamento de clips na Twitch na página Clips do Monitor.',
+  CLIP_METADATA_TIMEOUT: 'A Twitch não confirmou a criação do clip dentro do prazo esperado.',
+  CLIP_LIVE_UNAVAILABLE: 'A Twitch não está disponibilizando a live para criação de clips.',
+  CLIP_LIVE_RANGE_UNAVAILABLE: 'O clip criado não contém todo o trecho detectado pelo OBS.',
   CLIP_VOD_UNAVAILABLE: 'O VOD da transmissão atual ainda não está disponível na Twitch.',
   CLIP_VOD_RANGE_UNAVAILABLE: 'O trecho solicitado ainda não está disponível no VOD da Twitch.',
   CLIP_VOD_METADATA_MISMATCH: 'A Twitch retornou um clip fora do trecho solicitado.'

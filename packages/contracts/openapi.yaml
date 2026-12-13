@@ -1000,7 +1000,9 @@ components:
         triggers: { type: array, items: { $ref: '#/components/schemas/ClipTriggerPhrase' } }
     ClipCapability:
       type: string
-      description: clip_create é reservado à captura agendada, ainda indisponível.
+      description: >-
+        clip_create autoriza clips recentes por detecção local do OBS via clips:edit;
+        clip_download autoriza leitura de clips e criação a partir de VOD via channel:manage:clips.
       enum: [clip_download, clip_create]
     ClipConsent:
       type: object
@@ -1019,7 +1021,8 @@ components:
           scheduledHistoryConsentVersion,
           scheduledHistoryConsentedAt,
           scheduledHistoryRevokedAt,
-          canDownload
+          canDownload,
+          canCreate
         ]
       properties:
         manualEnabled: { type: boolean }
@@ -1035,6 +1038,7 @@ components:
         scheduledHistoryConsentedAt: { type: [string, 'null'], format: date-time }
         scheduledHistoryRevokedAt: { type: [string, 'null'], format: date-time }
         canDownload: { type: boolean }
+        canCreate: { type: boolean }
     ClipConsentRequest:
       oneOf:
         - type: object
