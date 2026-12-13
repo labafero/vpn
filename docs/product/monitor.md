@@ -30,18 +30,32 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
 - Configurar frases-gatilho por canal, ativar/desativar e editar regras. A página
   de detalhe do clip apresenta metadados, origem e timestamps das evidências;
   cada detecção preserva a versão da frase usada.
-- O plugin OBS captura somente os canais de áudio que o streamer selecionar e
-  executa Whisper local. O Sentry recebe os IDs e as versões das frases-gatilho
-  detectadas e seus timestamps, não o áudio nem a transcrição integral. Detecções recentes podem criar clips de até
-  60 segundos pela API de live da Twitch com `clips:edit`; detecções mais antigas
-  usam `Create Clip From VOD` com o ID real do vídeo, resolvido pelo `stream_id`
-  da transmissão ativa. Esse caminho exige `channel:manage:clips` e que a Twitch
-  esteja gravando o VOD. Se o VOD ou o trecho solicitado não estiver disponível,
-  o pedido informa a falha sem agendar uma tentativa automática. A evidência
-  guarda timestamps relativos ao clip e não persiste áudio ou transcrição local.
-- O plugin OBS lembra as fontes de áudio e o modelo Whisper escolhidos. A
-  autorização local fica protegida pelo sistema operacional. Desconectar a conta
-  revoga a credencial limitada do agente local.
+- O plugin OBS nativo opcional controla a interface, as cenas e a seleção de
+  fontes de áudio já configuradas no OBS. Um worker local recebe essas fontes,
+  mistura-as e transcreve com Whisper; não captura dispositivos do Windows
+  diretamente. Ele envia ao Sentry somente as frases-gatilho correspondentes,
+  suas versões e timestamps aproximados; áudio e transcrição integral ficam
+  locais. Detecções recentes podem criar clips de até 60 segundos pela API de
+  live da Twitch com `clips:edit`. Detecções mais antigas usam `Create Clip From
+  VOD`, com o ID real do vídeo resolvido pelo `stream_id` da transmissão ativa;
+  esse caminho exige `channel:manage:clips` e gravação do VOD. O recorte mantém
+  até 10 segundos antes da primeira detecção e 5 segundos depois da última,
+  dentro do limite de 60 segundos. O Sentry usa o horário da transmissão e o
+  início informado pela Twitch para associar as evidências ao clip. Se o VOD ou
+  o trecho não estiver disponível, informa a falha sem agendar nova tentativa.
+  A origem aparece como `Whisper local`; o Sentry não enfileira transcrição
+  OpenAI para esse clip.
+- O plugin lembra as fontes selecionadas e se a detecção deve iniciar com live
+  e/ou gravação; essas opções começam desativadas. O estado local é protegido
+  pelo Windows; **Desconectar** revoga a credencial limitada do agente. A aba
+  **Gatilhos** permite listar, criar, editar e ativar/desativar frases do canal
+  conectado e recarrega o agente após alterações. Cenas e coleções ainda ficam
+  no perfil local do OBS. O dock separa Configuração, Áudio, Gatilhos, Atividade
+  e Cenas; o modelo Whisper padrão é Base. A atividade mostra blocos recebidos,
+  trechos analisados, detecções, atrasos e os últimos 100 eventos operacionais
+  em memória local. Áudio e transcrição integral não entram nesse log. A fila
+  limitada distingue perdas durante o carregamento do Whisper de perdas quando
+  a inferência não acompanha o fluxo.
 - Consolidar `/clips` nas abas Clipes, Gatilhos, Chave OpenAI e Captura agendada
   e histórico. A lista permite filtrar por estado e modo de captura e buscar por
   título no conjunto completo paginado; `/clips/gatilhos` redireciona para a aba
@@ -140,3 +154,10 @@ ser aberto e copiado pelo dono no Monitor até ser substituído ou desativado.
 Após reconectar o canal à Twitch, o dono deve emitir uma nova chave. Para exibir
 um link ativo gerado antes dessa mudança, o dono pode colar a URL do OBS uma
 vez e continuar usando o mesmo endereço.
+
+O plugin VPN para OBS reutiliza o pareamento autenticado do Monitor, pode emitir
+cenas predefinidas para cada overlay do Monitor sem copiar links e apresenta o
+estado do agente local. Cenas e coleções permanecem no OBS na versão inicial;
+sincronizá-las na conta VPN é uma evolução futura. Outra evolução planejada é
+triagem de eventos operacionais selecionados do agente para exibição nesses
+overlays, sem áudio, transcrição integral, credenciais ou chaves privadas.

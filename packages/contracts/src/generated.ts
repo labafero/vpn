@@ -67,6 +67,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agent-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emite uma credencial local do OBS limitada a um canal */
+        post: operations["createObsAgentCredential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agent-sessions/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoga a credencial local deste OBS */
+        delete: operations["revokeCurrentObsAgentCredential"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/openai-credential": {
         parameters: {
             query?: never;
@@ -434,6 +468,18 @@ export interface components {
             key: string | null;
             /** @description Existe uma chave ativa anterior que ainda pode ser salva pelo dono. */
             legacy: boolean;
+        };
+        ObsAgentCredentialRequest: {
+            /** Format: uuid */
+            channelId: string;
+        };
+        ObsAgentCredential: {
+            /** @description Credencial de canal, retornada apenas durante o pareamento e guardada localmente pelo OBS. */
+            token: string;
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            channelId: string;
         };
         ObsSessionPage: {
             nextCursor: string | null;
@@ -863,6 +909,84 @@ export interface operations {
             };
             /** @description Solicitação não concluída */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    createObsAgentCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObsAgentCredentialRequest"];
+            };
+        };
+        responses: {
+            /** @description Credencial emitida uma única vez */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObsAgentCredential"];
+                };
+            };
+            /** @description Solicitação inválida */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Não autenticado */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Canal não pertence ao usuário ou não está conectado */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    revokeCurrentObsAgentCredential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Credencial revogada */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Credencial ausente ou revogada */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

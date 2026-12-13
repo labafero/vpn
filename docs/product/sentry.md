@@ -11,12 +11,12 @@ recorre à transcrição OpenAI quando o VOD ou as captions não estão disponí
 Se as captions estão disponíveis e não contêm gatilhos, não há chamada OpenAI.
 O texto de captions e transcrição existe apenas durante o processamento e não é
 persistido.
-Um agente opcional para Windows pode capturar o loopback do jogo e, se desejado,
-uma entrada separada de microfone, misturando as fontes localmente e transcrevendo
-com Whisper. Quando encontra uma frase configurada, envia ao Sentry somente a
-frase/versionamento e timestamps aproximados; o Sentry cria o clip Twitch e
-persiste a detecção com origem `local_whisper`, sem enfileirar transcrição OpenAI
-para esse clip.
+Um worker local iniciado pelo plugin OBS nativo recebe áudio das fontes
+selecionadas no OBS e transcreve com Whisper. Quando encontra uma frase configurada, envia ao Sentry
+somente a frase/versionamento e timestamps aproximados; o Sentry cria o clip
+Twitch e persiste a detecção com origem `local_whisper`, sem enfileirar
+transcrição OpenAI para esse clip. Áudio e transcrição integral permanecem na
+máquina local.
 
 ## Usuários e necessidades
 
@@ -30,7 +30,7 @@ para esse clip.
 
 - API autenticada para identidade, conexão Twitch, sessões, convites,
   consentimento, descoberta agendada de clips, configuração de frases e
-  submissão manual ou criação iniciada pelo agente Windows.
+  submissão manual ou criação iniciada pelo plugin/agente local.
 - Acesso a dados privados por papéis mínimos; browser nunca recebe tokens de
   provedor nem acesso direto às tabelas privadas.
 - Fila durável para processamento e consumidor Node.js com idempotência,
@@ -58,6 +58,10 @@ para esse clip.
   `channel:manage:clips`. O Sentry resolve o ID do vídeo por `stream_id` da live;
   não usa o ID da transmissão como `vod_id`. Só persiste metadados do clip e
   detecções; áudio e transcrição permanecem na máquina do usuário.
+- O pareamento OBS troca a sessão temporária do navegador por uma credencial
+  aleatória restrita a um canal e vinculada à sessão VPN que a autorizou. O
+  Sentry guarda somente o hash, valida a sessão ativa em cada chamada e revoga
+  a credencial ao desconectar ou parear novamente.
 
 ## Histórias e critérios de aceite
 

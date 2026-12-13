@@ -42,4 +42,19 @@ requisitos e decisões vigentes.
 - Bot para Discords externos.
 - Vínculo entre eventos, evidências e matérias do `vpn-news`.
 - Plugins/agentes locais para telemetria adicional.
+- Plugin Windows para OBS: vincular conta VPN, adicionar cenas predefinidas dos
+  overlays do Monitor e da News e detectar gatilhos a partir das fontes de áudio
+  selecionadas no OBS.
 - Integração futura com FiveM e programação 24/7.
+
+### Próximos passos — integração OBS
+
+- Triar eventos operacionais do agente OBS e exibir nos overlays do Monitor
+  somente estados úteis e seguros. Definir retenção e visibilidade antes de
+  qualquer envio; nunca incluir áudio, transcrição integral, credenciais ou
+  chaves privadas.
+- Persistir cenas e/ou coleções de cenas do OBS na conta VPN e permitir sua
+  restauração em outra instalação. As cenas predefinidas da integração inicial
+  continuam locais ao OBS.
+- Reavaliar a migração do worker local para C++ depois de validar o plugin,
+  usando medidas de desempenho, custo de distribuição e manutenção.

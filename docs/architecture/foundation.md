@@ -1,6 +1,6 @@
 # Fundação da VPN
 
-Referência técnica corrente para identidade, acesso, consentimento e retenção. Decisões transversais: [ADR-0001](../adr/0001-product-surfaces.md), [ADR-0002](../adr/0002-identidade-consentimento-e-dados-privados.md) e [ADR-0003](../adr/0003-deteccao-de-clips.md). VPN identifica a rede privada de monitoramento de roleplay; não um túnel de rede.
+Referência técnica corrente para identidade, acesso, consentimento e retenção. Decisões transversais: [ADR-0001](../adr/0001-product-surfaces.md), [ADR-0002](../adr/0002-identidade-consentimento-e-dados-privados.md), [ADR-0003](../adr/0003-deteccao-de-clips.md) e [ADR-0004](../adr/0004-plugin-obs-e-captura-local.md). VPN identifica a rede privada de monitoramento de roleplay; não um túnel de rede.
 
 ## Fronteiras
 
@@ -106,7 +106,7 @@ Os 30 dias são teto, não obrigação de reter: cascade imediato após revogaç
 permitido. Publicação editorial não prolonga automaticamente retenção de
 evidências.
 
-### Fontes OBS do Monitor
+### Fontes OBS do Monitor e captura local
 
 A emissão autenticada da chave OBS pelo dono permite leitura do feed do canal
 enquanto o vínculo Twitch usado na emissão estiver ativo. O Sentry guarda o
@@ -115,3 +115,19 @@ Somente o dono autenticado pode recuperar a chave. Ela permanece válida até
 substituição, revogação, exclusão ou reconexão do canal. O feed revalida a chave
 no Sentry, usa projeções de leitura já existentes e retorna dados sem cache.
 Credenciais de provedores e operações de escrita permanecem fora desse acesso.
+O plugin OBS nativo em C++ controla a interface, as cenas e as fontes de áudio.
+Um worker local auxiliar recebe somente o áudio dessas fontes e mantém o
+pareamento, a sessão protegida por DPAPI, o Whisper local e as chamadas ao
+Sentry. Ele não oferece uma segunda interface nem captura dispositivos do
+Windows. A captura inicia por ação do dono no plugin ou após habilitar seu início
+automático para live/gravação. Áudio e transcrição não são enviados nem
+persistidos pelo Sentry; somente gatilhos, versões e timestamps seguem o fluxo
+consentido de clips.
+
+O pareamento do agente OBS troca o JWT temporário do navegador por uma
+credencial aleatória vinculada ao dono, ao canal e ao `session_id` Supabase que
+autorizou a emissão. `private.obs_agent_credentials` guarda somente o hash da
+credencial; o Sentry confere a sessão ativa em cada operação e permite apenas
+leituras e gravações previstas para aquele canal. Reparear substitui a credencial
+anterior do canal; desconectar no OBS a remove. O segredo em claro fica no
+arquivo local protegido por DPAPI, sem persistir o refresh token do navegador.

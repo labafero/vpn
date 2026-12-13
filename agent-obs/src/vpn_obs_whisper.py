@@ -1,17 +1,14 @@
-"""Run Whisper inference outside the process that drains the WASAPI buffers."""
+"""Isolate Whisper inference from the OBS audio ingest process."""
 
 from contextlib import contextmanager, redirect_stdout
 import json
 import os
-from pathlib import Path
 from struct import Struct
 import subprocess
 import sys
 from types import SimpleNamespace
 
-from vpn_agent_history import SAMPLE_RATE
-
-
+SAMPLE_RATE = 16000
 FRAME_LENGTH = Struct("<I")
 MAX_BLOCK_BYTES = 30 * SAMPLE_RATE * 4
 READY = b"READY\n"
@@ -52,17 +49,11 @@ def whisper_worker(model_name, cpu_threads, language, hotwords):
     env = os.environ.copy()
     for name in ("VPN_ACCESS_TOKEN", "VPN_REFRESH_TOKEN", "VPN_SUPABASE_URL", "VPN_SUPABASE_KEY"):
         env.pop(name, None)
-    if getattr(sys, "frozen", False):
-        command = [str(Path(sys.executable).with_name("vpn-agent-whisper.exe"))]
-    else:
-        command = [sys.executable, "-m", "vpn_agent_whisper"]
-    command.extend([model_name, str(cpu_threads), language, hotwords])
     process = subprocess.Popen(
-        command,
+        [sys.executable, "-m", "vpn_obs_whisper", model_name, str(cpu_threads), language, hotwords],
         env=env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        creationflags=subprocess.CREATE_NO_WINDOW if getattr(sys, "frozen", False) else 0,
     )
     try:
         if process.stdout.readline() != READY:
@@ -107,7 +98,12 @@ def main():
 
         def decode(audio):
             segments, _ = model.transcribe(
-                audio, language=language, vad_filter=True, beam_size=1, word_timestamps=True, hotwords=hotwords
+                audio,
+                language=language,
+                vad_filter=True,
+                beam_size=5,
+                word_timestamps=False,
+                hotwords=hotwords,
             )
             return segments
 
