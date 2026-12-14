@@ -16,3 +16,4 @@ uv build --wheel --python 3.12 --no-create-gitignore --out-dir "$stage" "$stage"
 wheel=("$stage"/*.whl)
 cp -- "${wheel[0]}" "$agent_dir/dist/"
 printf 'Agente auxiliar do OBS empacotado em %s/dist/%s\n' "$agent_dir" "${wheel[0]##*/}"
+

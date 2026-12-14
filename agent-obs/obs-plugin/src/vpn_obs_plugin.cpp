@@ -41,6 +41,12 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("vpn-obs-plugin", "en-US")
 
 namespace {
+QString agentPython()
+{
+  const auto binary = QString::fromUtf8(obs_get_module_binary_path(obs_current_module()));
+  return QFileInfo(binary).absolutePath() + "/runtime/python.exe";
+}
+
 struct AudioBlock {
   uint32_t sampleRate;
   uint64_t timestampNs;
@@ -592,14 +598,14 @@ private:
     updatePhraseControls();
     phraseStatus_->setText(operation == "list" ? "Atualizando frases…" : "Salvando frases…");
 
-    const auto python = qEnvironmentVariable("LOCALAPPDATA") + "\\vpn-agent-obs\\.venv\\Scripts\\python.exe";
+    const auto python = agentPython();
     if (!QFileInfo::exists(python)) {
       phraseCommandInFlight_ = false;
       phraseStatus_->setText("Python local não encontrado. Reinstale o agente OBS.");
       updatePhraseControls();
       return;
     }
-    QStringList arguments{"-m", "vpn_obs_agent", "--phrase-operation", operation};
+    QStringList arguments{"-X", "utf8", "-m", "vpn_obs_agent", "--phrase-operation", operation};
     if (!phraseId.isEmpty()) arguments << "--phrase-id" << phraseId;
     if (operation == "create" || (operation == "update" && sendText))
       arguments << "--phrase-text" << phraseText.trimmed();
@@ -607,7 +613,6 @@ private:
       arguments << "--phrase-enabled" << (enabled ? "true" : "false");
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert("VPN_REMEMBER_SESSION", "1");
-    environment.insert("PYTHONUTF8", "1");
     phraseProcess_->setProcessEnvironment(environment);
     phraseProcess_->setProgram(python);
     phraseProcess_->setArguments(arguments);
@@ -666,10 +671,9 @@ private:
   void startBridge()
   {
     if (process_->state() != QProcess::NotRunning) return;
-    const auto local = qEnvironmentVariable("LOCALAPPDATA");
-    const auto python = local + "\\vpn-agent-obs\\.venv\\Scripts\\python.exe";
+    const auto python = agentPython();
     if (!QFileInfo::exists(python)) {
-      status_->setText("Instale o pacote local vpn-agent-obs antes de conectar.");
+      status_->setText("Reinstale o plugin VPN para recuperar o agente local.");
       logActivity("worker.missing", "Python local não encontrado; reinstale o agente OBS.");
       return;
     }
@@ -679,11 +683,10 @@ private:
     status_->setText("Iniciando agente local…");
     logActivity("worker.starting", "Iniciando o agente local.");
     process_->setProgram(python);
-    process_->setArguments({"-m", "vpn_obs_agent", "--model", model_->currentData().toString()});
+    process_->setArguments({"-X", "utf8", "-m", "vpn_obs_agent", "--model", model_->currentData().toString()});
     process_->setProcessChannelMode(QProcess::SeparateChannels);
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert("VPN_REMEMBER_SESSION", "1");
-    environment.insert("PYTHONUTF8", "1");
     process_->setProcessEnvironment(environment);
     process_->start();
     if (!process_->waitForStarted(3000)) {
@@ -711,10 +714,10 @@ private:
         process_->waitForFinished(1000);
       }
     }
-    const auto python = qEnvironmentVariable("LOCALAPPDATA") + "\\vpn-agent-obs\\.venv\\Scripts\\python.exe";
+    const auto python = agentPython();
     int revokeExitCode = -1;
     if (QFileInfo::exists(python))
-      revokeExitCode = QProcess::execute(python, {"-m", "vpn_obs_agent", "--revoke-session"});
+      revokeExitCode = QProcess::execute(python, {"-X", "utf8", "-m", "vpn_obs_agent", "--revoke-session"});
     paired_ = false;
     triggerSessionAvailable_ = false;
     autoStarted_ = false;

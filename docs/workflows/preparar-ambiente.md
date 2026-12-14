@@ -50,9 +50,9 @@ Conferir conta/equipe, projeto, root directory e ambiente na plataforma antes de
 
 No Supabase, confirmar ref e consultar migrations com o projeto vinculado; `migration list` é evidência de alinhamento, não autorização para `db push`, `db reset` ou operação SQL. Uma leitura por CLI não comprova os fluxos Auth/Data API do aplicativo. A CI atual sobe uma instância isolada para testes SQL e não publica migrations no projeto hospedado; verificar se existe um job remoto dedicado antes de relatar o estado da migration.
 
-Usar `~/.config/vpn/` para configuração privada do projeto, pasta `700`, arquivos `600`, separados por aplicativo/destino. Manter sessões das CLIs em seus locais oficiais. Arquivos privados não entram no Git, logs ou deploy.
+Restringir a permissão dos arquivos `.env` a `600`. Manter sessões das CLIs em seus locais oficiais. Arquivos privados não entram no Git, logs ou deploy.
 
-Os `.env.example` definem nomes esperados. A pasta privada não carrega nada automaticamente: verificar como o comando escolhido lê o arquivo. Os comandos Nuxt atuais usam `.env` no aplicativo. `.env.local` com `VERCEL_OIDC_TOKEN`, que a Vercel pode gerar ao vincular, não substitui as variáveis da aplicação. Evitar carregar produção por padrão para lint/testes.
+Os `.env.example` definem nomes esperados. Os comandos Nuxt atuais usam `.env` no aplicativo. `.env.local` com `VERCEL_OIDC_TOKEN`, que a Vercel pode gerar ao vincular, não substitui as variáveis da aplicação. Evitar carregar produção por padrão para lint/testes.
 
 ## Provar o preparo
 

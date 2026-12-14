@@ -17,41 +17,33 @@ A fila de áudio fica apenas em memória e comporta até cinco minutos. Se a
 inferência ultrapassar esse limite, descarta os blocos mais antigos e informa a
 duração perdida.
 
-## Requisitos
+## Instalar no Windows
 
-- Windows 11 x64, OBS Studio 33.0+ x64 e Python 3.11
-- Visual Studio Build Tools 2022 com **Desktop development with C++**, Windows
-  SDK 10.0.20348+ e CMake 3.28–3.30 para compilar o plugin
-- WSL, uv e pnpm para gerar o worker auxiliar
+Use Windows 11 x64 e OBS Studio 33 ou superior (64 bits). Feche o OBS e
+execute `VPN-OBS-Setup-0.1.13.exe`. Confirme a pasta detectada e a autorização
+do Windows. Se o OBS for portátil, escolha a raiz que contém
+`bin\64bit\obs64.exe` e marque o modo portátil.
 
-## Gerar os artefatos
+Abra o OBS para carregar o plugin. O instalador inclui Python e as bibliotecas
+do Whisper. Os modelos são baixados no primeiro uso de cada modelo. O agente
+continua usando a sessão protegida por DPAPI do usuário. A antiga `.venv` não
+é usada nem removida. Para revogar a credencial, desconecte a conta no dock
+antes de desinstalar **VPN para OBS** em Aplicativos instalados do Windows.
 
-Na raiz do monorepo, gere o worker Python e depois compile o plugin para Windows:
+## Compilar o instalador
+
+Na máquina de desenvolvimento, use WSL com uv e pnpm. No Windows, instale
+Python 3.11 x64 com `py.exe` e pip, Visual Studio Build Tools 2022 com
+**Desktop development with C++**, Windows SDK 10.0.20348+, CMake 3.28–3.30
+e Inno Setup 6 com Português (Brasil). A partir da raiz do monorepo no WSL:
 
 ```bash
-pnpm build:agent-obs
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w agent-obs/obs-plugin/build-windows.ps1)"
+pnpm build:obs
 ```
 
-O build nativo usa o CMake oficial do OBS e baixa versões fixadas de libobs,
-obs-frontend-api e Qt; não requer instalar o SDK do OBS nem Qt manualmente. O
-script copia o worker quando o wheel já existe. Fonte temporária, SDK, cache,
-build, wheel e pacote ficam em C:\vpn-tooling\vpn-obs-plugin.
-
-## Instalar no OBS para Windows
-
-Feche o OBS e execute o comando abaixo em PowerShell elevado:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\vpn-tooling\vpn-obs-plugin\source\install.ps1' -PluginDll 'C:\vpn-tooling\vpn-obs-plugin\package\vpn-obs-plugin\vpn-obs-plugin.dll' -AgentWheel 'C:\vpn-tooling\vpn-obs-plugin\vpn_agent_obs-0.1.12-py3-none-any.whl'
-```
-
-O instalador cria o ambiente local em
-`%LOCALAPPDATA%\vpn-agent-obs\.venv` e instala o plugin em
-`%ProgramData%\obs-studio\plugins\vpn-obs-plugin`, o local global usado por
-instalações Windows normais do OBS 33. Reinicie o OBS após instalar. Se o OBS
-for iniciado em modo portátil, seu plugin deve ser instalado na pasta
-`plugins` da raiz daquela instalação, usando `-PluginDirectory`.
+O build gera `C:\vpn-tooling\vpn-obs-plugin\VPN-OBS-Setup-0.1.13.exe`.
+Esse é o único arquivo necessário para instalar. Veja os
+[detalhes de empacotamento](obs-plugin/README.md).
 
 ## Usar
 

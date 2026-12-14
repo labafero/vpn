@@ -5,36 +5,25 @@ somente as fontes escolhidas no OBS. Um worker Python auxiliar mantém
 pareamento, sessão DPAPI, faster-whisper local e chamadas autenticadas ao
 Sentry. O worker não oferece uma UI própria nem captura dispositivos Windows.
 
-## Compilar no Windows a partir do WSL
+## Compilar e instalar
 
-São necessários Visual Studio Build Tools 2022 com o workload Desktop
-development with C++, Windows SDK 10.0.20348 ou posterior e CMake 3.28–3.30.
-Não é preciso instalar o SDK do OBS nem Qt: o CMake baixa as dependências
-fixadas em buildspec.json e prepara libobs, obs-frontend-api e Qt conforme o
-template oficial do OBS.
+Siga os [requisitos e instruções do agente](../README.md#compilar-o-instalador).
+O comando `pnpm build:obs` gera o wheel e executa `build-windows.ps1`. Mantenha
+as versões em `buildspec.json` e `../pyproject.toml` iguais. O CMake prepara
+libobs, obs-frontend-api e Qt com as dependências fixadas no buildspec.
 
-Com o checkout aberto no WSL, gere o worker e compile o plugin:
+O script `package-windows.ps1` verifica o SHA-256 do Python embarcável 3.11.9,
+instala o wheel em um diretório temporário com as versões de
+`windows-constraints.txt`, testa a importação do agente e do Whisper e compila
+`setup.iss` com Inno Setup 6.7.3. A instalação não executa pip.
 
-```bash
-pnpm build:agent-obs
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w agent-obs/obs-plugin/build-windows.ps1)"
-```
+O instalador consulta `HKLM\SOFTWARE\OBS Studio` e permite corrigir a pasta.
+A instalação normal usa `%ProgramData%\obs-studio\plugins\vpn-obs-plugin`.
+No modo portátil, usa `plugins\vpn-obs-plugin` na raiz escolhida. Inicie o
+OBS com `--portable` ou use `portable_mode.txt` nesse caso. A DLL localiza
+`runtime\python.exe` ao lado dela para todas as operações do agente.
 
-O script copia apenas esta pasta do plugin para o Windows e deixa SDK, cache,
-build, wheel e pacote em C:\vpn-tooling\vpn-obs-plugin. O DLL fica em
-C:\vpn-tooling\vpn-obs-plugin\package\vpn-obs-plugin.
-
-Para instalar no OBS em modo normal, feche o OBS e execute em PowerShell elevado:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'C:\vpn-tooling\vpn-obs-plugin\source\install.ps1' -PluginDll 'C:\vpn-tooling\vpn-obs-plugin\package\vpn-obs-plugin\vpn-obs-plugin.dll' -AgentWheel 'C:\vpn-tooling\vpn-obs-plugin\vpn_agent_obs-0.1.12-py3-none-any.whl'
-```
-
-O instalador usa `%ProgramData%\obs-studio\plugins`, com o DLL diretamente
-dentro da pasta do plugin e os idiomas em `data`. Em modo portátil do OBS 33,
-use como `-PluginDirectory` a pasta `plugins` na raiz da instalação, por
-exemplo `F:\Downloads\OBS-Studio-33.0.3-Windows-x64\plugins`; esse modo exige
-`portable_mode.txt` na raiz ou iniciar `obs64.exe` com `--portable`.
+## Funcionamento
 
 As cenas Monitor usam a chave de leitura do feed do canal. As cenas News usam
 o identificador público da conta para buscar a configuração editorial. Cenas e

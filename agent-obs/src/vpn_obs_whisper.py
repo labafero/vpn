@@ -50,7 +50,7 @@ def whisper_worker(model_name, cpu_threads, language, hotwords):
     for name in ("VPN_ACCESS_TOKEN", "VPN_REFRESH_TOKEN", "VPN_SUPABASE_URL", "VPN_SUPABASE_KEY"):
         env.pop(name, None)
     process = subprocess.Popen(
-        [sys.executable, "-m", "vpn_obs_whisper", model_name, str(cpu_threads), language, hotwords],
+        [sys.executable, "-X", "utf8", "-m", "vpn_obs_whisper", model_name, str(cpu_threads), language, hotwords],
         env=env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,

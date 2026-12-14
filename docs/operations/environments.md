@@ -7,10 +7,11 @@ de confiar em observações antigas deste arquivo.
 
 ## Local
 
-- Repositório: `/home/anils/labafero/vpn`, WSL2, Node 24.21.0 e pnpm 11.1.3.
-- Vercel CLI 64.5.0 e Supabase CLI 2.119.0 disponíveis.
-- Arquivos `.env` são locais, ignorados pelo Git e com permissão restrita. Os
-  nomes de variáveis esperados estão nos `.env.example` de cada aplicativo.
+- Repositório: `/home/anils/labafero/vpn`, WSL2, Node 24 via NVM e pnpm 11.1.3.
+  O shell inicia com Node 24.12.0 e `nvm use` seleciona 24.24.0. A CI usa Node 22.
+- Vercel CLI 68.10.0, Supabase CLI 2.119.0 e GitHub CLI 2.106.1 disponíveis.
+- Os quatro aplicativos têm `.env.example`. Os arquivos `.env` locais ainda não
+  estão configurados.
 
 ## Vercel
 
