@@ -35,7 +35,7 @@
   },
   "name": "vpn-obs-plugin",
   "displayName": "VPN OBS Plugin",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "author": "VPN",
   "website": "https://vpn.labafero.com",
   "email": ""

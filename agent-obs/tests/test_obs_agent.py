@@ -31,7 +31,7 @@ class DetectionTests(unittest.TestCase):
             for index, text in enumerate(("Q,", " A,", " P,", " Central.", " X,", " A,", " P,", " Central."))
         ]
         segment = SimpleNamespace(text="Q, A, P, Central. X, A, P, Central.", words=words)
-        self.assertEqual(phrase_occurrences(segment, ["qap central"]), [("qap central", 0.0, 4.0)])
+        self.assertEqual(phrase_occurrences(segment, ["qap central"]), ([("qap central", 0.0, 4.0)], 0, 1, 0))
 
     def test_trigger_is_emitted_before_sentry_request(self):
         output = io.StringIO()
@@ -151,7 +151,12 @@ class SessionTests(unittest.TestCase):
         unauthorized = HTTPError("https://api.example", 401, "Expired", {}, None)
         tokens = io.BytesIO(b'{"access_token":"new","refresh_token":"new-refresh"}')
         success = io.BytesIO(b"{}")
-        with patch("vpn_obs_state.urllib.request.urlopen", side_effect=[unauthorized, tokens, success]) as send:
+        retry = HTTPError("https://api.example", 401, "Expired", {}, None)
+        with (
+            TemporaryDirectory() as folder,
+            patch("vpn_obs_state.agent_home", return_value=Path(folder)),
+            patch("vpn_obs_state.urllib.request.urlopen", side_effect=[unauthorized, retry, tokens, success]) as send,
+        ):
             response = open_vpn_request(
                 "https://api.example",
                 session,

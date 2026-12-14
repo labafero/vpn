@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$OutputDirectory = 'C:\vpn-tooling\vpn-obs-plugin',
   [ValidateSet('Debug', 'RelWithDebInfo', 'Release')][string]$Configuration = 'RelWithDebInfo',
   [ValidateRange(1, 32)][int]$Parallel = 4
@@ -6,7 +6,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$sourceDirectory = (Resolve-Path -LiteralPath $PSScriptRoot).Path
+$sourceDirectory = (Resolve-Path -LiteralPath $PSScriptRoot).ProviderPath
 $stagedSource = Join-Path $OutputDirectory 'source'
 $buildDirectory = Join-Path $stagedSource 'build_x64'
 $packageDirectory = Join-Path $OutputDirectory 'package'
@@ -38,17 +38,13 @@ Get-ChildItem -LiteralPath $sourceDirectory -Force |
     Copy-Item -LiteralPath $_.FullName -Destination $stagedSource -Recurse -Force
   }
 
-$agentDistDirectory = Join-Path $sourceDirectory '..\dist'
-if (Test-Path -LiteralPath $agentDistDirectory) {
-  $agentWheel = Get-ChildItem -LiteralPath $agentDistDirectory -Filter 'vpn_agent_obs-*.whl' -File |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-  if ($agentWheel) {
-    Copy-Item -LiteralPath $agentWheel.FullName -Destination $OutputDirectory -Force
-    Write-Host "Wheel do agente copiado para $OutputDirectory"
-  }
+$version = (Get-Content -Raw -LiteralPath (Join-Path $sourceDirectory 'buildspec.json') | ConvertFrom-Json).version
+$agentWheel = Join-Path $sourceDirectory "..\dist\vpn_agent_obs-$version-py3-none-any.whl"
+if (!(Test-Path -LiteralPath $agentWheel)) {
+  throw "Wheel $version ausente. Confira as versões do agente e do plugin e execute pnpm build:obs."
 }
 
+$agentWheel = (Get-Item -LiteralPath $agentWheel).FullName
 $configureArguments = @(
   '-S', $stagedSource,
   '-B', $buildDirectory,
@@ -71,3 +67,5 @@ if ($LASTEXITCODE -ne 0) { throw "Compilação falhou (código $LASTEXITCODE)." 
 if ($LASTEXITCODE -ne 0) { throw "Empacotamento falhou (código $LASTEXITCODE)." }
 
 Write-Host "Plugin compilado em $packageDirectory\vpn-obs-plugin\vpn-obs-plugin.dll"
+
+& (Join-Path $stagedSource 'package-windows.ps1') -OutputDirectory $OutputDirectory -Version $version -AgentWheel $agentWheel
