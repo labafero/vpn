@@ -16,6 +16,7 @@
   "dependencies": {
     "@nuxt/eslint": "^1.15.2",
     "@nuxtjs/supabase": "2.0.9",
+    "@seankit/ffmpeg": "9.0.2",
     "@vpn/contracts": "workspace:*",
     "@vpn/database": "workspace:*",
     "@vpn/ui": "workspace:*",

@@ -6,6 +6,7 @@ export type ClipStageEvent = {
     | 'detection_persistence'
     | 'openai_key'
     | 'openai_transcription'
+    | 'audio_extraction'
     | 'twitch_metadata'
     | 'twitch_media'
     | 'clip_discovery'

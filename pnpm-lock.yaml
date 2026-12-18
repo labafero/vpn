@@ -178,6 +178,9 @@ importers:
       '@nuxtjs/supabase':
         specifier: 2.0.9
         version: 2.0.9
+      '@seankit/ffmpeg':
+        specifier: 9.0.2
+        version: 9.0.2
       '@vpn/contracts':
         specifier: workspace:*
         version: link:../packages/contracts
@@ -2390,6 +2393,35 @@ packages:
     resolution: {integrity: sha512-tkuFxhvKO/HlGd0VsINF6vHSYH8AF8W0TcNxKDK6JZmrehngFj78pToc8iemtnvwilDjs2G/qSzYFhe9U8q+fw==}
     cpu: [x64]
     os: [win32]
+
+  '@seankit/ffmpeg-darwin-arm64@9.0.2':
+    resolution: {integrity: sha512-PhoVSG3pUti6ZlCcftQjfnrqkIt8TIfjuvj7N3yrTe0HucA7K/tEVGfRfDdnQ+YsiekvKdpfh2a3/9bepuCcvw==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@seankit/ffmpeg-darwin-x64@9.0.2':
+    resolution: {integrity: sha512-8iBwGbha0ewEF7dtWyrjXmi/V+PiR2srVLA57C0N+hsRhkk1+lA7quVW8cdemHOjp3clgICJS/r0+NToK1B3Ow==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@seankit/ffmpeg-linux-arm64@9.0.2':
+    resolution: {integrity: sha512-NoYYc+lLCrs7w7Ii6Vh2QTRGzwmp6iqjtcxJnEdTs1eKwt+uwS9yNQ0KqRApnCfIqWY7kOtKH51T3Xr0DlEA2g==}
+    cpu: [arm64]
+    os: [linux]
+
+  '@seankit/ffmpeg-linux-x64@9.0.2':
+    resolution: {integrity: sha512-aNMGg6wt+Fj4KMZfIGbUe0EzJlBq1kD8JZdt4OaqFfEL/s7N93Dnsir+gwOkgjw108EhLbRtW5IxaOSeXJDssQ==}
+    cpu: [x64]
+    os: [linux]
+
+  '@seankit/ffmpeg-win32-x64@9.0.2':
+    resolution: {integrity: sha512-ZmG0sLKb3Zh011cb/3JUfejLuXF9RLUEPOQzw1Uj6EzOOaIxNdzIvGZlS0C5Szn2c/kQFiM+riFJnqKbgSbeFg==}
+    cpu: [x64, arm64]
+    os: [win32]
+
+  '@seankit/ffmpeg@9.0.2':
+    resolution: {integrity: sha512-SFkbbyysScrnr7bPZa2T3P52m4caoi20oN9yKwySz2QMSD6B5xPHzEVhb5FPvtOAdci2NJ8rp/GeGNs5cuqcXw==}
+    engines: {node: '>=18'}
 
   '@simple-git/args-pathspec@1.0.3':
     resolution: {integrity: sha512-ngJMaHlsWDTfjyq9F3VIQ8b7NXbBLq5j9i5bJ6XLYtD6qlDXT7fdKY2KscWWUF8t18xx052Y/PUO1K1TRc9yKA==}
@@ -9610,6 +9642,29 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.61.0':
     optional: true
+
+  '@seankit/ffmpeg-darwin-arm64@9.0.2':
+    optional: true
+
+  '@seankit/ffmpeg-darwin-x64@9.0.2':
+    optional: true
+
+  '@seankit/ffmpeg-linux-arm64@9.0.2':
+    optional: true
+
+  '@seankit/ffmpeg-linux-x64@9.0.2':
+    optional: true
+
+  '@seankit/ffmpeg-win32-x64@9.0.2':
+    optional: true
+
+  '@seankit/ffmpeg@9.0.2':
+    optionalDependencies:
+      '@seankit/ffmpeg-darwin-arm64': 9.0.2
+      '@seankit/ffmpeg-darwin-x64': 9.0.2
+      '@seankit/ffmpeg-linux-arm64': 9.0.2
+      '@seankit/ffmpeg-linux-x64': 9.0.2
+      '@seankit/ffmpeg-win32-x64': 9.0.2
 
   '@simple-git/args-pathspec@1.0.3': {}
 

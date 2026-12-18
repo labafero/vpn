@@ -46,8 +46,8 @@ export function createOpenAiTranscriber(
     const form = new FormData()
     form.append(
       'file',
-      new Blob([audioCopy.buffer as ArrayBuffer], { type: 'video/mp4' }),
-      'clip.mp4'
+      new Blob([audioCopy.buffer as ArrayBuffer], { type: 'audio/mpeg' }),
+      'clip.mp3'
     )
     form.append('model', TRANSCRIPTION_MODEL)
     form.append('response_format', 'verbose_json')
@@ -75,7 +75,8 @@ export function createOpenAiTranscriber(
         method: 'POST',
         headers: { Authorization: `Bearer ${apiKey}` },
         body: form,
-        signal: AbortSignal.timeout(200_000)
+        // Reserve time for Twitch (45s), FFmpeg (20s) and cleanup within the 240s worker request.
+        signal: AbortSignal.timeout(160_000)
       })
     } catch {
       logEvent({
