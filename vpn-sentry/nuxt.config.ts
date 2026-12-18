@@ -1,4 +1,8 @@
+import { createRequire } from 'node:module'
+import { path as ffmpeg } from '@seankit/ffmpeg'
 import { resolveVpnAppUrls } from '@vpn/ui'
+
+const ffmpegEntry = createRequire(import.meta.url).resolve('@seankit/ffmpeg')
 
 const vpnAppEnvironment =
   process.env.VERCEL_ENV === 'preview'
@@ -21,6 +25,10 @@ export default defineNuxtConfig({
     }
   },
   nitro: {
+    externals: {
+      external: ['@seankit/ffmpeg'],
+      traceInclude: ffmpeg ? [ffmpeg, ffmpegEntry] : [ffmpegEntry]
+    },
     preset: process.env.VERCEL ? 'vercel' : 'node-server',
     vercel: { functions: { maxDuration: 300 } }
   }

@@ -1,9 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, open } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { decryptTokens } from './token-crypto'
 import { ClipProcessingFailure, type ClipProcessingJob } from './clip-processing'
-import { MAX_TRANSCRIPTION_BYTES } from './openai-transcriber'
 import { logClipStage, type ClipStageEvent } from './clip-logging'
 
 const TWITCH_CLIP_DOWNLOAD_HOSTS = new Set([
@@ -16,28 +15,42 @@ function providerRequestId(response: Response) {
   return value && /^[\w.-]{1,128}$/.test(value) ? value : undefined
 }
 
-async function readBounded(response: Response) {
-  const declared = Number(response.headers.get('content-length') || 0)
-  if (declared > MAX_TRANSCRIPTION_BYTES) throw new ClipProcessingFailure('invalid_media', false)
-  if (!response.body) throw new ClipProcessingFailure('invalid_media', false)
+// Video is streamed to private temporary storage. Only the extracted audio goes to OpenAI.
+const MAX_VIDEO_BYTES = 128 * 1024 * 1024
+
+async function saveVideo(response: Response, path: string) {
+  const tooLarge = () =>
+    new ClipProcessingFailure('invalid_media', false, {
+      diagnosticCode: 'twitch_cdn_media_too_large'
+    })
+  if (!response.body)
+    throw new ClipProcessingFailure('invalid_media', false, { diagnosticCode: 'twitch_cdn_empty' })
+  if (Number(response.headers.get('content-length')) > MAX_VIDEO_BYTES) {
+    await response.body.cancel().catch(() => {})
+    throw tooLarge()
+  }
+  const file = await open(path, 'wx+', 0o600)
   const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
   let total = 0
   try {
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
       total += value.byteLength
-      if (total > MAX_TRANSCRIPTION_BYTES) {
-        await reader.cancel()
-        throw new ClipProcessingFailure('invalid_media', false)
-      }
-      chunks.push(value)
+      if (total > MAX_VIDEO_BYTES) throw tooLarge()
+      await file.writeFile(value)
     }
+    const header = Buffer.alloc(12)
+    // Read from the beginning after the stream, even when the header spans chunks.
+    await file.read(header, 0, 12, 0)
+    if (total < 12 || header.toString('ascii', 4, 8) !== 'ftyp')
+      throw new ClipProcessingFailure('invalid_media', false, {
+        diagnosticCode: total ? 'twitch_cdn_invalid_mp4' : 'twitch_cdn_empty'
+      })
   } finally {
-    reader.releaseLock()
+    await reader.cancel().catch(() => {})
+    await file.close()
   }
-  return Buffer.concat(chunks, total)
 }
 
 export function createTwitchClipDownloader(
@@ -212,39 +225,22 @@ export function createTwitchClipDownloader(
         mediaVariant
       })
     }
-    let bytes: Buffer
-    try {
-      bytes = await readBounded(mediaResponse)
-    } catch (error) {
-      if (error instanceof ClipProcessingFailure)
-        throw new ClipProcessingFailure(error.code, error.retryable, {
-          httpStatus: mediaResponse.status,
-          diagnosticCode:
-            error.code === 'invalid_media'
-              ? 'twitch_cdn_media_too_large_or_empty'
-              : 'twitch_cdn_read_failed',
-          mediaVariant
-        })
-      throw new ClipProcessingFailure('provider_error', true, {
-        httpStatus: mediaResponse.status,
-        diagnosticCode: 'twitch_cdn_read_failed',
-        mediaVariant
-      })
-    }
-    if (bytes.byteLength < 12 || bytes.toString('ascii', 4, 8) !== 'ftyp')
-      throw new ClipProcessingFailure('invalid_media', false, {
-        diagnosticCode: 'twitch_cdn_invalid_mp4',
-        mediaVariant
-      })
-
     const directory = await mkdtemp(path.join(os.tmpdir(), 'vpn-clip-'))
     const mediaPath = path.join(directory, 'clip.mp4')
     try {
-      await writeFile(mediaPath, bytes, { flag: 'wx', mode: 0o600 })
-    } catch {
+      await saveVideo(mediaResponse, mediaPath)
+    } catch (error) {
       await rm(directory, { recursive: true, force: true })
-      throw new ClipProcessingFailure('provider_error', true, {
-        diagnosticCode: 'twitch_media_temp_write_failed'
+      const failure =
+        error instanceof ClipProcessingFailure
+          ? error
+          : new ClipProcessingFailure('provider_error', true, {
+              diagnosticCode: 'twitch_media_io_failed'
+            })
+      throw new ClipProcessingFailure(failure.code, failure.retryable, {
+        ...failure.diagnostics,
+        httpStatus: mediaResponse.status,
+        mediaVariant
       })
     }
     return {

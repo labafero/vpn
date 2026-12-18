@@ -28,7 +28,10 @@
 - Guardar chaves OpenAI por usuário, criptografadas no schema privado, sem nunca
   retorná-las à interface. O dono pode substituir ou remover a própria chave.
 - Baixar mídia para transcrição OpenAI, processá-la temporariamente e removê-la
-  em sucesso ou falha. Não persistir a transcrição completa.
+  em sucesso ou falha. Limitar o MP4 temporário a 128 MiB. Extrair com FFmpeg
+  a primeira faixa de áudio em MP3 mono de 16 kHz e 64 kbps. Enviar somente
+  o áudio à OpenAI, respeitando o limite de 25 MiB. Não persistir a transcrição
+  completa.
 - Persistir apenas gatilhos, origem e timestamps necessários à revisão humana.
 - Para uma detecção local recente, criar um clip de até 60 segundos diretamente
   da live com `clips:edit`. A janela recente reserva margem para a latência entre

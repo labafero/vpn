@@ -10,6 +10,7 @@ test('uses the current OpenAI transcription model and normalizes timed segments'
     expect(form.get('timestamp_granularities[]')).toBe('segment')
     expect(form.get('language')).toBe('pt')
     expect(form.get('file')).toBeInstanceOf(Blob)
+    expect(form.get('file')).toMatchObject({ type: 'audio/mpeg', name: 'clip.mp3' })
     return Response.json({
       segments: [
         { start: 0.25, end: 1.2, text: 'Você é um inútil.' },
