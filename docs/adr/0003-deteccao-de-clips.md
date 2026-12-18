@@ -18,8 +18,9 @@
 - Se captions disponíveis não contiverem frase-gatilho, concluir sem detecção e
   sem chamar OpenAI. A transcrição integral fica apenas em memória durante a
   análise e nunca é persistida nem incluída em logs.
-- O dono pode solicitar nova tentativa individual para clips com falha ou fonte
-  indisponível. O pedido respeita consentimento vigente, usa prioridade na fila
+- O dono pode solicitar nova tentativa individual para clips sem gatilhos, com falha
+  ou fonte indisponível. Evidências e aprovações anteriores são preservadas.
+  O pedido respeita consentimento vigente, usa prioridade na fila
   e não cria duplicatas de detecções.
 - Logs estruturados registram etapa, resultado, código/tipo HTTP seguro, ID de
   requisição do provedor e origem da chave, sem credenciais, URL assinada,

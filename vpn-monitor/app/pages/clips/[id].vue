@@ -68,9 +68,13 @@ function twitchVideoUrl(startSeconds: number) {
 const canRetry = computed(
   () =>
     clip.value &&
-    ['source_unavailable', 'failed_retryable', 'failed_terminal', 'needs_openai_key'].includes(
-      clip.value.state
-    )
+    [
+      'no_match',
+      'source_unavailable',
+      'failed_retryable',
+      'failed_terminal',
+      'needs_openai_key'
+    ].includes(clip.value.state)
 )
 
 const failureMessage = computed(() => {
@@ -347,6 +351,9 @@ onMounted(() => {
               Nova tentativa de processamento
             </h2>
             <p class="text-sm text-muted">
+              <template v-if="clip.state === 'no_match'">
+                A nova análise usa os gatilhos ativos e preserva as evidências anteriores.
+              </template>
               Primeiro verificamos as legendas do VOD da Twitch. Se não estiverem disponíveis,
               tentamos transcrever o áudio com OpenAI.
             </p>

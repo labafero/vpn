@@ -38,7 +38,8 @@ máquina local.
 - Worker Node.js transcreve o áudio pela OpenAI usando primeiro a chave central
   do projeto e, se não estiver configurada, a chave individual criptografada do
   dono. A mídia é limitada e temporária.
-- O dono pode pedir retry de um clip elegível. O retry individual tem prioridade
+- O dono pode pedir retry de um clip sem gatilhos ou com falha elegível.
+  O retry individual tem prioridade
   na fila, verifica novamente consentimento e tenta captions Twitch antes da
   OpenAI quando há VOD associado.
 - Logs estruturados identificam etapa, resultado e falhas de quota/limite sem
