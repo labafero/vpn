@@ -64,7 +64,7 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
   oficial da Twitch sem reprodução automática e permitir abrir cada evidência
   no timestamp correspondente do VOD. Sem esses dados, manter o link canônico
   do clip e os timestamps, explicando que o trecho do VOD não está disponível.
-- O detalhe do clip permite retry individual para falhas elegíveis, mostra o
+- O detalhe do clip permite retry individual para clips sem gatilhos e falhas elegíveis. Mostra o
   player VOD durante a busca por captions e usa OpenAI como fallback; erros de
   quota/crédito indicam que o dono deve verificar o faturamento OpenAI.
 - Após o processamento, o dono pode aprovar ou retirar a aprovação do clip como

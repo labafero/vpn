@@ -13,7 +13,7 @@ import {
 
 const owner = '00000000-0000-0000-0000-000000000001'
 const channel = '20000000-0000-0000-0000-000000000001'
-test('production SQL isolates owners, deduplicates, cancels pending work and never reopens terminal clips', async () => {
+test('production SQL isolates owners, deduplicates, cancels pending work and preserves evidence on manual retries', async () => {
   const db = new PGlite()
   try {
     await db.exec(
@@ -407,7 +407,13 @@ test('production SQL isolates owners, deduplicates, cancels pending work and nev
     })
     const prioritized = await processing.claimNext()
     expect(prioritized).toMatchObject({ id: retryWithoutVod.id, clipId: 'RetryWithoutVod' })
-    await processing.cancel(prioritized!)
+    await processing.finish(prioritized!, [])
+    await expect(
+      processing.beginManualRetry(owner, channel, retryWithoutVod.id)
+    ).resolves.toMatchObject({ mode: 'openai', retryToken: null })
+    const requeued = await processing.claimNext()
+    expect(requeued?.id).toBe(retryWithoutVod.id)
+    await processing.cancel(requeued!)
     const fallbackClip = await repo.insert(
       owner,
       channel,
@@ -429,13 +435,38 @@ test('production SQL isolates owners, deduplicates, cancels pending work and nev
     ).resolves.toEqual({ state: 'pending_captions' })
     const fallbackJob = await processing.claimNext()
     expect(fallbackJob).toMatchObject({ id: fallbackClip.id, clipId: 'RetryFallbackVod' })
-    await processing.cancel(fallbackJob!)
-    await repo.setConsent(owner, channel, false)
-    await db.exec(
-      `UPDATE private.clip_submissions SET state='source_unavailable',failure_code='clip_unavailable',finished_at=now() WHERE id='${retryableWithVod.id}'`
-    )
+    await processing.finish(fallbackJob!, [])
+    expect(await repo.detail(owner, channel, fallbackClip.id)).toMatchObject({ state: 'no_match' })
+    await repo.setEvidenceApproval(owner, channel, retryableWithVod.id, true)
+    const previous = await repo.detail(owner, channel, retryableWithVod.id)
+    expect(previous).toMatchObject({
+      approvedAt: expect.any(String),
+      detections: [{ source: 'captions' }]
+    })
     await expect(
       processing.beginManualRetry(owner, channel, retryableWithVod.id)
+    ).rejects.toMatchObject({ statusCode: 409 })
+    const recheck = await processing.beginManualRetry(owner, channel, fallbackClip.id)
+    expect(recheck.mode).toBe('captions')
+    await expect(
+      processing.beginManualRetry(owner, channel, fallbackClip.id)
+    ).rejects.toMatchObject({ statusCode: 409 })
+    await expect(
+      processing.completeManualRetryWithCaptions(
+        owner,
+        channel,
+        fallbackClip.id,
+        recheck.retryToken!,
+        [{ startMs: 100, endMs: 900, text: 'Chega de mentir' }]
+      )
+    ).resolves.toMatchObject({ state: 'completed', matches: 1 })
+    expect(await repo.detail(owner, channel, retryableWithVod.id)).toEqual(previous)
+    await repo.setConsent(owner, channel, false)
+    await db.exec(
+      `UPDATE private.clip_submissions SET state='source_unavailable',failure_code='clip_unavailable',finished_at=now() WHERE id='${retryWithoutVod.id}'`
+    )
+    await expect(
+      processing.beginManualRetry(owner, channel, retryWithoutVod.id)
     ).rejects.toMatchObject({ statusCode: 403 })
     await db.exec(`RESET ROLE`)
     expect(

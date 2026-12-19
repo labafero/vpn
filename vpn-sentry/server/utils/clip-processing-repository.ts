@@ -198,6 +198,7 @@ export function createClipProcessingRepository(sql: postgres.Sql): ClipProcessin
         if (!row) throw new FoundationError(404)
         if (
           ![
+            'no_match',
             'source_unavailable',
             'failed_retryable',
             'failed_terminal',
