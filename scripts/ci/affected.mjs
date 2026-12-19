@@ -45,7 +45,7 @@ export function selectChecks(files, workspaces, full = false) {
   return { code, apps, database: sql || apps.includes('@vpn/news'), sql }
 }
 
-function main() {
+export function readWorkspaces() {
   const directories = [
     'vpn-site',
     'vpn-news',
@@ -55,10 +55,14 @@ function main() {
       .filter((entry) => entry.isDirectory())
       .map((entry) => `packages/${entry.name}`)
   ]
-  const workspaces = directories.map((path) => ({
+  return directories.map((path) => ({
     ...JSON.parse(readFileSync(`${path}/package.json`, 'utf8')),
     path
   }))
+}
+
+function main() {
+  const workspaces = readWorkspaces()
   const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'))
   let full = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch'
   let files = []

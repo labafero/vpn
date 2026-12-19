@@ -6,14 +6,23 @@ Procedimento da skill [vpn-release](../../.agents/skills/vpn-release/SKILL.md). 
 
 Recuperar aplicativo/projeto, equipe, branch, SHA completo, PR, ambiente, domínio e autorização existente. Revalidar o projeto/root directory na conta. Ler o diff e executar os checks pertinentes antes de publicar. Não repetir aprovação compatível já dada; não inferir merge, produção dos outros aplicativos ou mudança no banco.
 
-| Pedido                                   | Caminho                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------- |
-| Preview de uma PR                        | Build ignorado nos quatro projetos VPN; deployment fica cancelado   |
-| Merge/push em `main`                     | Deploy de produção automático pelo Git nos quatro projetos          |
-| Publicação manual de um aplicativo      | Publicação direcionada por CLI                                      |
-| Acompanhar/status/abrir deploy existente | Consultar o deployment; não criar outro                             |
+| Pedido                                   | Caminho                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------- |
+| Preview de uma PR                        | Build ignorado nos quatro projetos VPN; deployment fica cancelado |
+| Merge/push em `main`                     | Deploy automático dos aplicativos afetados                        |
+| Publicação manual de um aplicativo       | Publicação direcionada por CLI                                    |
+| Acompanhar/status/abrir deploy existente | Consultar o deployment; não criar outro                           |
 
-Os quatro arquivos `vercel.json` permitem deployments Git para `main` e bloqueiam as outras branches. A Vercel usa padrões minimatch e, se uma branch corresponder a mais de uma regra, qualquer regra `true` habilita o deployment; por isso, `main` é a única exceção ao bloqueio `*`. A branch de produção configurada em cada projeto deve permanecer `main`. O `ignoreCommand` mantém builds apenas para `VERCEL_ENV=production`; o evento de PR ainda pode gerar um registro de deployment, mas o build é ignorado e fica `CANCELED`, sem preview pronto. Assim, merges em `main` publicam automaticamente. A CLI continua disponível para uma publicação manual direcionada quando essa operação for solicitada. Para voltar a gerar previews, alterar conscientemente as regras de branches e o `ignoreCommand` antes de abrir/atualizar a PR. Consulte a [documentação oficial de configuração Git](https://vercel.com/docs/project-configuration/git-configuration) e do [`ignoreCommand`](https://vercel.com/docs/project-configuration/vercel-json#ignorecommand) da Vercel.
+Os quatro arquivos `vercel.json` permitem deployments Git para `main` e bloqueiam as outras branches. A Vercel usa padrões minimatch e, se uma branch corresponder a mais de uma regra, qualquer regra `true` habilita o deployment; por isso, `main` é a única exceção ao bloqueio `*`. A branch de produção configurada em cada projeto deve permanecer `main`. O `ignoreCommand` de cada aplicativo executa `node ../scripts/ci/vercel-ignore.mjs` antes da instalação. Previews continuam desabilitados. A Vercel pode registrar um deployment cancelado mesmo quando o build é dispensado.
+
+Em produção, o script compara `VERCEL_GIT_PREVIOUS_SHA` do projeto com `HEAD`. A saída 0 dispensa o build e 1 autoriza a compilação.
+
+- Mudanças em um app selecionam esse app. Pacotes compartilhados selecionam seus consumidores diretos e indiretos conforme os manifestos do workspace.
+- Documentação isolada dispensa os quatro builds. Configuração global, arquivos desconhecidos na raiz e mudanças de schema selecionam todos. A primeira publicação desta regra afeta os quatro projetos.
+- Quando muda `pnpm-lock.yaml`, o script usa [turbo query affected](https://turborepo.dev/docs/reference/query) via `npx` com versão fixa para identificar as dependências afetadas. A CI do GitHub continua com a validação completa nesse caso.
+- Sem histórico suficiente, em um redeploy do mesmo SHA ou em caso de erro na seleção, o build prossegue. Preserve o acesso a arquivos fora da pasta do app e a exposição das variáveis de sistema da Vercel.
+
+A CLI continua disponível para uma publicação manual direcionada quando essa operação for solicitada. Para voltar a gerar previews, alterar conscientemente as regras de branches e o `ignoreCommand` antes de abrir/atualizar a PR. Consulte a [documentação oficial de configuração Git](https://vercel.com/docs/project-configuration/git-configuration) e do [`ignoreCommand`](https://vercel.com/docs/project-configuration/vercel-json#ignorecommand) da Vercel.
 
 ## Preview associado à PR
 
