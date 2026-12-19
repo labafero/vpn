@@ -3,6 +3,7 @@ catalog:
   tailwindcss: '^4.3.0'
 
 packages:
+  - 'docs'
   - 'vpn-site'
   - 'vpn-news'
   - 'vpn-monitor'
