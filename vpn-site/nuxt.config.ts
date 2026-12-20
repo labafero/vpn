@@ -44,7 +44,7 @@ export default defineNuxtConfig({
     monitorOrigin: '',
     authReturnOrigins: process.env.NUXT_AUTH_RETURN_ORIGINS || '',
     public: {
-      vpnAuthUrl: process.env.NUXT_PUBLIC_VPN_AUTH_URL || 'https://vpn.labafero.com',
+      vpnAuthUrl: process.env.NUXT_PUBLIC_VPN_AUTH_URL || vpnAppUrls.site,
       vpnAppUrls,
       turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY || ''
     }
