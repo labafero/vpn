@@ -832,6 +832,36 @@ export type Database = {
           },
         ];
       };
+      news_team: {
+        Row: {
+          user_id: string;
+          city: string;
+          role: string;
+        };
+        Insert: {
+          user_id: string;
+          city: string;
+          role: string;
+        };
+        Update: {
+          user_id?: string;
+          city?: string;
+          role?: string;
+        };
+        Relationships: [];
+      };
+      news_owners: {
+        Row: {
+          user_id: string;
+        };
+        Insert: {
+          user_id: string;
+        };
+        Update: {
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       editorial_members: {
         Row: {
           created_at: string;
