@@ -39,6 +39,9 @@ export default defineNuxtConfig({
     env: process.env.VERCEL_ENV || process.env.NODE_ENV
   },
   runtimeConfig: {
+    sentryUrl: '',
+    sentryProtectionBypassSecret: '',
+    monitorOrigin: '',
     authReturnOrigins: process.env.NUXT_AUTH_RETURN_ORIGINS || '',
     public: {
       vpnAuthUrl: process.env.NUXT_PUBLIC_VPN_AUTH_URL || 'https://vpn.labafero.com',
@@ -47,7 +50,13 @@ export default defineNuxtConfig({
     }
   },
   build: { transpile: ['@vpn/ui'] },
-  routeRules: { '/auth/callback': { ssr: false } },
+  routeRules: {
+    '/auth/callback': { ssr: false },
+    '/monitor/**': { ssr: false },
+    '/news/**': { ssr: false },
+    '/admin/**': { ssr: false },
+    '/overlay/**': { ssr: false }
+  },
   compatibilityDate: '2026-06-07',
   eslint: {
     config: {
