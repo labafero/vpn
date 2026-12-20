@@ -924,6 +924,7 @@ export type Database = {
           media_type: string | null;
           media_url: string | null;
           published_at: string;
+          section: string;
           season_id: number | null;
           title: string;
           updated_at: string;
@@ -939,6 +940,7 @@ export type Database = {
           media_type?: string | null;
           media_url?: string | null;
           published_at: string;
+          section?: string;
           season_id?: number | null;
           title: string;
           updated_at?: string;
@@ -954,6 +956,7 @@ export type Database = {
           media_type?: string | null;
           media_url?: string | null;
           published_at?: string;
+          section?: string;
           season_id?: number | null;
           title?: string;
           updated_at?: string;
