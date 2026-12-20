@@ -33,6 +33,7 @@ async function logout() {
   }
 }
 </script>
+
 <template>
   <UDashboardGroup>
     <UDashboardSidebar
