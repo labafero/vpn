@@ -7,9 +7,8 @@ useHead({
   ]
 })
 
-const title = 'A cidade nunca dorme'
-const description =
-  'Entre no universo da VPN Roleplay: histórias, notícias e uma cidade viva para jogar.'
+const title = 'Últimas notícias'
+const description = 'Notícias, reportagens e cobertura das cidades de roleplay.'
 
 useVpnSeoDefaults({
   app: 'site',

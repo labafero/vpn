@@ -1,305 +1,99 @@
 <script setup lang="ts">
-const appUrls = useRuntimeConfig().public.vpnAppUrls
-
-const pillars = [
-  {
-    eyebrow: '01 / CIDADE VIVA',
-    title: 'Cada esquina tem uma história.',
-    description:
-      'Personagens, bairros e acontecimentos que continuam se movendo mesmo quando você fecha o jogo.',
-    icon: 'i-lucide-map'
-  },
-  {
-    eyebrow: '02 / LIVE FEED',
-    title: 'O que acontece vira notícia.',
-    description:
-      'Acompanhe os fatos, as vozes e as versões que disputam espaço no noticiário da VPN.',
-    icon: 'i-lucide-radio-tower'
-  },
-  {
-    eyebrow: '03 / SEU PAPEL',
-    title: 'Você não assiste à história.',
-    description:
-      'Escolha seu caminho, crie seus vínculos e deixe sua marca no universo compartilhado.',
-    icon: 'i-lucide-fingerprint'
+const route = useRoute()
+const city = computed(() => String(route.params.cidade || ''))
+const db = useSupabaseClient()
+const { data, error } = await useAsyncData(
+  () => 'portal-' + city.value,
+  async () => {
+    let q = db
+      .from('posts')
+      .select('id,section,title,cover_url,cidade,published_at,destaque')
+      .lte('published_at', new Date().toISOString())
+    if (city.value) q = q.eq('cidade', city.value)
+    const [articles, cities] = await Promise.all([
+      q
+        .order('destaque', { ascending: false })
+        .order('published_at', { ascending: false })
+        .limit(30),
+      db.from('city_config').select('cidade_nome,slug')
+    ])
+    if (articles.error) throw articles.error
+    return { articles: articles.data, cities: cities.data || [] }
   }
-]
+)
+useSeoMeta({ title: () => city.value || 'Últimas notícias' })
 </script>
-
 <template>
-  <div class="min-h-screen overflow-hidden bg-[#05090c] text-white">
-    <VpnSplash />
-    <main>
-      <section class="relative isolate flex min-h-[calc(100vh-5rem)] items-center overflow-hidden">
-        <div
-          class="vpn-grid absolute inset-0 -z-10"
-          aria-hidden="true"
-        />
-        <div
-          class="vpn-noise pointer-events-none absolute inset-0 -z-10 opacity-20"
-          aria-hidden="true"
-        />
-        <div
-          class="absolute -right-40 top-12 -z-10 size-[34rem] rounded-full bg-[#ed1c24]/15 blur-[120px]"
-          aria-hidden="true"
-        />
-
-        <UContainer class="relative w-full py-12 sm:py-24 lg:py-32">
-          <div class="grid items-center gap-16 lg:grid-cols-[1.1fr_0.9fr]">
-            <div class="max-w-3xl">
-              <div
-                class="mb-8 flex items-center gap-3 text-[11px] font-semibold tracking-[0.28em] text-[#ff6468]"
-              >
-                <span
-                  class="vpn-pulse size-2 rounded-full bg-[#ed1c24] shadow-[0_0_18px_#ed1c24]"
-                  aria-hidden="true"
-                />
-                UNIVERSO ONLINE
-              </div>
-              <h1
-                tabindex="-1"
-                class="max-w-4xl text-5xl font-semibold leading-[0.95] tracking-[-0.055em] text-white sm:text-7xl lg:text-8xl"
-              >
-                A cidade
-                <br />
-                <span class="text-[#ed1c24]">nunca dorme.</span>
-              </h1>
-              <p class="mt-8 max-w-xl text-lg leading-8 text-white/55 sm:text-xl">
-                VPN Roleplay é um universo vivo de histórias, personagens e notícias. Entre na
-                cidade e descubra o que está acontecendo agora.
-              </p>
-              <div
-                class="mt-10 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4"
-              >
-                <UButton
-                  size="xl"
-                  :to="appUrls.news"
-                  label="News"
-                  trailing-icon="i-lucide-arrow-up-right"
-                />
-                <UButton
-                  size="xl"
-                  color="neutral"
-                  variant="outline"
-                  :to="appUrls.monitor"
-                  label="Monitor"
-                  trailing-icon="i-lucide-arrow-up-right"
-                  class="border-white/20 text-white hover:bg-white/10"
-                />
-                <UButton
-                  size="xl"
-                  to="#universo"
-                  color="neutral"
-                  variant="ghost"
-                  label="Explorar a VPN"
-                  trailing-icon="i-lucide-arrow-down"
-                  class="text-white/70 hover:text-white"
-                />
-              </div>
-              <div
-                class="mt-14 flex flex-wrap gap-x-8 gap-y-3 text-[11px] font-medium tracking-[0.18em] text-white/35"
-              >
-                <span>ROLEPLAY</span>
-                <span>LIVE NEWS</span>
-                <span>CONNECTED STORIES</span>
-              </div>
-            </div>
-
-            <div
-              class="relative mx-auto w-full max-w-md lg:ml-auto"
-              aria-hidden="true"
-            >
-              <div class="absolute inset-12 rounded-full bg-[#ed1c24]/20 blur-3xl" />
-              <div
-                class="relative aspect-square rounded-[2rem] border border-white/10 bg-white/[0.025] p-8 shadow-2xl backdrop-blur-sm"
-              >
-                <div class="absolute inset-6 rounded-[1.5rem] border border-[#ed1c24]/25" />
-                <div class="absolute inset-10 rounded-full border border-dashed border-white/15" />
-                <div
-                  class="absolute left-1/2 top-1/2 size-24 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#ed1c24]/50 bg-[#ed1c24]/10 shadow-[0_0_60px_rgba(237,28,36,0.24)]"
-                >
-                  <div
-                    class="grid h-full place-items-center text-3xl font-semibold tracking-[-0.08em] text-white"
-                  >
-                    VPN
-                  </div>
-                </div>
-                <span
-                  class="absolute left-[16%] top-[19%] size-3 rounded-full bg-[#ed1c24] shadow-[0_0_22px_#ed1c24]"
-                />
-                <span
-                  class="absolute right-[16%] top-[19%] size-3 rounded-full bg-cyan-300 shadow-[0_0_22px_#67e8f9]"
-                />
-                <span
-                  class="absolute bottom-[18%] left-1/2 size-3 -translate-x-1/2 rounded-full bg-white shadow-[0_0_22px_white]"
-                />
-                <svg
-                  viewBox="0 0 400 400"
-                  class="absolute inset-0 size-full"
-                  fill="none"
-                >
-                  <path
-                    d="M80 92 200 300 320 92M80 92h240"
-                    stroke="url(#vpn-line)"
-                    stroke-width="1.5"
-                    stroke-dasharray="6 8"
-                  />
-                  <defs>
-                    <linearGradient
-                      id="vpn-line"
-                      x1="80"
-                      x2="320"
-                      y1="92"
-                      y2="300"
-                      gradientUnits="userSpaceOnUse"
-                    >
-                      <stop stop-color="#ed1c24" />
-                      <stop
-                        offset=".5"
-                        stop-color="#fff"
-                        stop-opacity=".4"
-                      />
-                      <stop
-                        offset="1"
-                        stop-color="#67e8f9"
-                      />
-                    </linearGradient>
-                  </defs>
-                </svg>
-                <div
-                  class="absolute bottom-8 left-8 right-8 flex justify-between text-[10px] font-medium tracking-[0.18em] text-white/35"
-                >
-                  <span>NODE 01</span>
-                  <span>LINK ACTIVE</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </UContainer>
-      </section>
-
-      <section
-        id="universo"
-        class="border-y border-white/10 bg-white/[0.025]"
+  <UContainer class="py-10">
+    <div class="flex items-end justify-between border-b-4 border-primary pb-4">
+      <h1 class="font-serif text-5xl font-black tracking-tight">
+        {{ city || 'Últimas notícias' }}
+      </h1>
+      <UButton
+        variant="link"
+        to="/monitor"
+        icon="i-lucide-radio"
       >
-        <UContainer class="grid gap-10 py-20 lg:grid-cols-[0.65fr_1.35fr] lg:py-28">
-          <div>
-            <p class="text-[11px] font-semibold tracking-[0.28em] text-[#ff6468]">O UNIVERSO VPN</p>
-            <h2
-              class="mt-5 max-w-sm text-3xl font-semibold leading-tight tracking-[-0.04em] text-white sm:text-4xl"
-            >
-              Uma cidade feita de escolhas.
-            </h2>
-          </div>
-          <div class="max-w-2xl text-lg leading-8 text-white/55">
-            <p>
-              A VPN é um espaço compartilhado para quem quer construir histórias — na rua, nos
-              bastidores, no rádio ou no centro dos acontecimentos.
-            </p>
-            <p class="mt-5">Não existe roteiro único. Existe a próxima decisão.</p>
-          </div>
-        </UContainer>
-      </section>
-
-      <section id="como-funciona">
-        <UContainer class="py-20 lg:py-28">
-          <div
-            class="flex flex-col justify-between gap-6 border-b border-white/10 pb-10 sm:flex-row sm:items-end"
-          >
-            <div>
-              <p class="text-[11px] font-semibold tracking-[0.28em] text-[#ff6468]">
-                COMO FUNCIONA
-              </p>
-              <h2 class="mt-4 text-3xl font-semibold tracking-[-0.04em] text-white sm:text-4xl">
-                Tudo está conectado.
-              </h2>
-            </div>
-            <p class="max-w-sm text-sm leading-6 text-white/45">
-              Do primeiro contato ao próximo plantão, seu papel muda a cidade ao redor.
-            </p>
-          </div>
-
-          <div class="grid divide-y divide-white/10 md:grid-cols-3 md:divide-x md:divide-y-0">
-            <article
-              v-for="pillar in pillars"
-              :key="pillar.eyebrow"
-              class="py-10 md:px-8 md:first:pl-0 md:last:pr-0"
-            >
-              <UIcon
-                :name="pillar.icon"
-                class="size-6 text-[#ed1c24]"
-              />
-              <p class="mt-8 text-[10px] font-semibold tracking-[0.2em] text-white/35">
-                {{ pillar.eyebrow }}
-              </p>
-              <h3
-                class="mt-4 max-w-xs text-xl font-semibold leading-tight tracking-[-0.025em] text-white"
-              >
-                {{ pillar.title }}
-              </h3>
-              <p class="mt-4 max-w-xs text-sm leading-6 text-white/45">
-                {{ pillar.description }}
-              </p>
-            </article>
-          </div>
-        </UContainer>
-      </section>
-
-      <section class="px-4 pb-6 sm:px-6">
-        <div
-          class="relative isolate overflow-hidden rounded-[2rem] border border-[#ed1c24]/35 bg-[#ed1c24] px-6 py-16 text-center sm:px-12 lg:py-24"
-        >
-          <div
-            class="vpn-noise absolute inset-0 -z-10 opacity-20"
-            aria-hidden="true"
-          />
-          <p class="text-[11px] font-semibold tracking-[0.28em] text-white/65">
-            A PRÓXIMA HISTÓRIA É SUA
-          </p>
-          <h2
-            class="mx-auto mt-5 max-w-2xl text-4xl font-semibold leading-none tracking-[-0.05em] text-white sm:text-6xl"
-          >
-            A cidade está esperando.
-          </h2>
-          <p class="mx-auto mt-6 max-w-lg text-base leading-7 text-white/75">
-            Leia as últimas notícias, conheça os pontos de tensão e encontre seu lugar na VPN.
-          </p>
-          <UButton
-            class="mt-9"
-            size="xl"
-            color="neutral"
-            :to="appUrls.news"
-            label="Abrir VPN News"
-            trailing-icon="i-lucide-arrow-up-right"
-          />
-        </div>
-      </section>
-    </main>
-
-    <footer>
-      <UContainer
-        class="flex flex-col gap-4 py-8 text-xs text-white/35 sm:flex-row sm:items-center sm:justify-between"
+        Enviar uma pista
+      </UButton>
+    </div>
+    <nav
+      aria-label="Cidades"
+      class="flex flex-wrap gap-2 py-5"
+    >
+      <UButton
+        variant="soft"
+        to="/"
       >
-        <p>© {{ new Date().getFullYear() }} VPN Roleplay</p>
-        <nav
-          aria-label="Informações legais"
-          class="flex flex-wrap gap-x-5 gap-y-2"
+        Todas
+      </UButton>
+      <UButton
+        v-for="c in data?.cities"
+        :key="c.slug"
+        variant="ghost"
+        :to="'/cidades/' + c.slug"
+      >
+        {{ c.cidade_nome }}
+      </UButton>
+    </nav>
+    <UAlert
+      v-if="error"
+      title="Falha ao carregar as notícias"
+      color="error"
+    />
+    <UEmpty
+      v-else-if="!data?.articles.length"
+      icon="i-lucide-newspaper"
+      title="Ainda não há notícias publicadas"
+      description="As reportagens da redação aparecerão aqui."
+    />
+    <section
+      v-else
+      class="grid gap-8 md:grid-cols-3"
+    >
+      <NuxtLink
+        v-for="(post, i) in data.articles"
+        :key="post.id"
+        :to="'/noticias/' + post.id"
+        class="group border-t border-default pt-4"
+        :class="{ 'md:col-span-2': i === 0 }"
+      >
+        <img
+          v-if="post.cover_url"
+          :src="post.cover_url"
+          alt=""
+          class="mb-4 aspect-video w-full rounded-lg object-cover"
+        />
+        <p class="text-sm font-bold uppercase tracking-wider text-primary">
+          {{ post.section }} · {{ post.cidade }} · {{ post.published_at.slice(0, 10) }}
+        </p>
+        <h2
+          class="mt-2 font-serif font-bold group-hover:underline"
+          :class="i ? 'text-2xl' : 'text-4xl'"
         >
-          <NuxtLink
-            to="/termos-de-uso"
-            class="inline-flex min-h-11 items-center transition-colors hover:text-white"
-          >
-            Termos de uso
-          </NuxtLink>
-          <NuxtLink
-            to="/politica-de-privacidade"
-            class="inline-flex min-h-11 items-center transition-colors hover:text-white"
-          >
-            Política de privacidade
-          </NuxtLink>
-        </nav>
-        <p class="tracking-[0.18em]">A CIDADE NUNCA DORME</p>
-      </UContainer>
-    </footer>
-  </div>
+          {{ post.title }}
+        </h2>
+      </NuxtLink>
+    </section>
+  </UContainer>
 </template>
