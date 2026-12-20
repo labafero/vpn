@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import * as v from 'valibot'
 import type { ClipConsent, ClipSubmission } from '@vpn/contracts'
+
 const props = defineProps<{ channelId: string }>()
 const consent = ref<ClipConsent | null>(null)
 const accepted = ref(false)

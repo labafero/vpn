@@ -16,6 +16,7 @@ async function change(region?: string) {
   await refresh()
 }
 </script>
+
 <template>
   <UPageCard
     title="Contribuir com a redação"

@@ -23,6 +23,7 @@ const { data, error } = await useAsyncData(
 )
 useSeoMeta({ title: () => city.value || 'Últimas notícias' })
 </script>
+
 <template>
   <UContainer class="py-10">
     <div class="flex items-end justify-between border-b-4 border-primary pb-4">
