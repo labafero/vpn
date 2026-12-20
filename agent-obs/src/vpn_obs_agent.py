@@ -81,7 +81,7 @@ def _load_overlay_presets(session):
         presets.extend(
             {
                 "name": name,
-                "url": f"{MONITOR_URL}/overlays/{layout}#{key}",
+                "url": f"{MONITOR_URL}/monitor/overlays/{layout}#{key}",
                 "width": 1920,
                 "height": 1080,
             }

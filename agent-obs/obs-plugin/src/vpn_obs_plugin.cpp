@@ -755,7 +755,7 @@ private:
       const auto event = document.object();
       const auto type = event.value("type").toString();
       if (type == "pairing_ready") {
-        QUrl url(event.value("url").toString() + "/agente/conectar");
+        QUrl url(event.value("url").toString() + "/monitor/agente/conectar");
         auto query = QUrlQuery();
         query.addQueryItem("port", event.value("port").toVariant().toString());
         query.addQueryItem("state", event.value("state").toString());

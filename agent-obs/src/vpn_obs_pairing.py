@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from vpn_obs_state import PAIRING_FIELDS
 
 
-MONITOR_URL = "https://vpn-monitor.labafero.com"
+MONITOR_URL = "https://vpn.labafero.com"
 
 
 class PairingServer:
