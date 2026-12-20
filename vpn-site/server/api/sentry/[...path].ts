@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   const path = getRouterParam(event, 'path') || ''
   const method = getMethod(event)
   const config = useRuntimeConfig(event)
-  const origin = config.monitorOrigin
+  const origin = config.monitorOrigin || new URL(config.public.vpnAppUrls.site).origin
   const fail = (status: number, code: string, message: string) => {
     setResponseStatus(event, status)
     return { code, message, requestId: randomUUID() }
@@ -94,9 +94,9 @@ export default defineEventHandler(async (event) => {
           sameSite: 'lax',
           secure: origin.startsWith('https:'),
           maxAge: 60,
-          path: '/conexao'
+          path: '/monitor/conexao'
         })
-      return sendRedirect(event, `${origin}/conexao`, 303)
+      return sendRedirect(event, `${origin}/monitor/conexao`, 303)
     }
     if (response.status === 204) {
       setResponseStatus(event, 204)
@@ -108,9 +108,9 @@ export default defineEventHandler(async (event) => {
           sameSite: 'lax',
           secure: origin.startsWith('https:'),
           maxAge: 60,
-          path: '/conexao'
+          path: '/monitor/conexao'
         })
-        return sendRedirect(event, `${origin}/conexao`, 303)
+        return sendRedirect(event, `${origin}/monitor/conexao`, 303)
       }
       const status = [400, 401, 403, 404, 409, 410, 429, 503].includes(response.status)
         ? response.status
