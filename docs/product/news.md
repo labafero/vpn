@@ -1,5 +1,9 @@
 # PRD — VPN News
 
+## Próxima versão
+
+News passa a designar somente o painel /news. A leitura pública fica no portal do Site. Rascunhos e fontes são privados até a revisão. Publicar a matéria não libera a fonte. A [ADR 0005](../../docs/adr/0005-aplicacao-unificada.md) prevalece sobre a divisão atual descrita abaixo.
+
 ## Resumo
 
 O News publica conteúdo de roleplay para leitores e oferece à redação ferramentas

@@ -1,5 +1,9 @@
 # VPN Roleplay — Design System
 
+## Próxima versão
+
+O portal privilegia manchete, editoria e cidade. Monitor e News usam o mesmo UDashboardGroup, navegação responsiva por teclado e painéis Nuxt UI. Cenas OBS ficam fora desse layout. A [ADR 0005](docs/adr/0005-aplicacao-unificada.md) prevalece sobre a divisão atual descrita abaixo.
+
 Sistema visual compartilhado pelo ecossistema VPN Roleplay. A interface deve parecer um produto editorial urbano de roleplay: técnico, direto, legível e cinematográfico, sem parecer um dashboard SaaS genérico.
 
 ## Product surfaces

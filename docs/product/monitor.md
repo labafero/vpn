@@ -1,5 +1,9 @@
 # PRD — VPN Monitor
 
+## Próxima versão
+
+O painel /monitor mantém o controle de fontes pelo titular. Compartilhar uma evidência exige autorização específica por cidade e permite revogação. A [ADR 0005](../../docs/adr/0005-aplicacao-unificada.md) prevalece sobre a divisão atual descrita abaixo.
+
 ## Resumo
 
 O Monitor é a superfície privada para o streamer conectar sua Twitch, consentir

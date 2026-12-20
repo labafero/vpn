@@ -1,6 +1,6 @@
 # ADR-0001: Fronteiras das superfícies do ecossistema VPN
 
-- **Estado:** Aceita
+- **Estado:** Substituída quanto aos aplicativos pela [ADR 0005](0005-aplicacao-unificada.md)
 - **Data:** 2026-10-28
 - **Substitui:** decisões distribuídas no PRD geral e nos designs de implementação
 
