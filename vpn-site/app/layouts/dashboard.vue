@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const brand = useRuntimeConfig().public.edition
 const open = ref(false)
 const client = useSupabaseClient()
 const route = useRoute()
@@ -46,7 +47,7 @@ async function logout() {
           to="/"
           icon="i-lucide-newspaper"
           variant="ghost"
-          :label="collapsed ? undefined : 'VPN Jornal'"
+          :label="collapsed ? undefined : brand.name"
         />
       </template>
       <template #default="{ collapsed }">

@@ -1,6 +1,8 @@
+import { edition } from './edition'
 import { getSupabaseCookieOptions, VPN_AUTH_COOKIE_PREFIX } from '@vpn/auth'
 import { resolveVpnAppUrls } from '@vpn/ui'
 
+const brand = edition(process.env)
 const vpnAppEnvironment =
   process.env.VERCEL_ENV === 'preview'
     ? 'preview'
@@ -32,9 +34,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   site: {
     url: vpnAppUrls.site,
-    name: 'VPN Roleplay',
-    description:
-      'Entre no universo da VPN Roleplay: histórias, notícias e uma cidade viva para jogar.',
+    name: brand.name,
+    description: 'Notícias e reportagens das cidades de roleplay.',
     defaultLocale: 'pt_BR',
     env: process.env.VERCEL_ENV || process.env.NODE_ENV
   },
@@ -44,6 +45,7 @@ export default defineNuxtConfig({
     monitorOrigin: '',
     authReturnOrigins: process.env.NUXT_AUTH_RETURN_ORIGINS || '',
     public: {
+      edition: brand,
       vpnAuthUrl: process.env.NUXT_PUBLIC_VPN_AUTH_URL || vpnAppUrls.site,
       vpnAppUrls,
       turnstileSiteKey: process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY || ''
