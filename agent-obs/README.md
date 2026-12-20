@@ -85,3 +85,7 @@ no histórico nem é enviada ao Sentry.
 
 As cenas e coleções ficam no perfil local do OBS. Sincronizá-las com a conta VPN
 permanece como evolução futura no roadmap.
+
+### Site unificado
+
+Atualize juntos o agente e o plugin. Em Conectar, confira o domínio do jornal e a rota /monitor/agente/conectar. Em /monitor/overlays, use o link antigo para recuperar a fonte e copie a nova URL para o OBS. Mantenha o fragmento secreto. Trocar só o caminho não exige gerar uma chave. Se o banco mudar, pareie novamente e crie novas fontes. O navegador de origem do OBS precisa acessar o domínio sem uma tela de proteção da Vercel.
