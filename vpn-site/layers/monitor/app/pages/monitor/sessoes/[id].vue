@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AccessInvite, MonitoringSession } from '@vpn/contracts'
 import { $fetch as request } from 'ofetch'
+
 definePageMeta({ layout: 'dashboard', middleware: 'auth', colorMode: 'dark' })
 const route = useRoute()
 const session = ref<MonitoringSession | null>(null)
