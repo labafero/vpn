@@ -862,6 +862,72 @@ export type Database = {
         };
         Relationships: [];
       };
+      pitch_sources: {
+        Row: {
+          pitch: string;
+          clip: string;
+          city: string;
+        };
+        Insert: {
+          pitch: string;
+          clip: string;
+          city: string;
+        };
+        Update: {
+          pitch?: string;
+          clip?: string;
+          city?: string;
+        };
+        Relationships: [];
+      };
+      news_sources: {
+        Row: {
+          clip: string;
+          city: string;
+          contributor: string;
+          expires_at: string;
+        };
+        Insert: {
+          clip: string;
+          city: string;
+          contributor?: string;
+          expires_at?: string;
+        };
+        Update: {
+          clip?: string;
+          city?: string;
+          contributor?: string;
+          expires_at?: string;
+        };
+        Relationships: [];
+      };
+      pitches: {
+        Row: {
+          id: string;
+          city: string;
+          title: string;
+          body: string;
+          author: string;
+          post_id: number | null;
+        };
+        Insert: {
+          id?: string;
+          city: string;
+          title: string;
+          body?: string;
+          author?: string;
+          post_id?: number | null;
+        };
+        Update: {
+          id?: string;
+          city?: string;
+          title?: string;
+          body?: string;
+          author?: string;
+          post_id?: number | null;
+        };
+        Relationships: [];
+      };
       editorial_members: {
         Row: {
           created_at: string;
@@ -1086,6 +1152,10 @@ export type Database = {
       };
     };
     Functions: {
+      available_evidence: { Args: never; Returns: { clip: string; city: string; link: string; marks: string | null }[] };
+      publish_pitch: { Args: { item: string; reviewed_body: string; reviewed_title: string }; Returns: number };
+      can_report: { Args: { region: string; editing?: boolean }; Returns: boolean };
+      owns_evidence: { Args: { item: string }; Returns: boolean };
       find_or_create_market_item: {
         Args: { p_name: string };
         Returns: {

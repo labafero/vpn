@@ -403,6 +403,10 @@ onMounted(() => {
             </UButton>
           </div>
         </UCard>
+        <ShareEvidence
+          v-if="clip.approvedAt"
+          :clip="clip.id"
+        />
 
         <UCard class="text-default">
           <h2 class="text-xl font-semibold">Evidências detectadas</h2>
