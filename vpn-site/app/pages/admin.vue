@@ -29,6 +29,7 @@ async function change(remove?: { user_id: string; city: string }) {
   await refresh()
 }
 </script>
+
 <template>
   <div class="mx-auto w-full max-w-4xl space-y-6">
     <UPageCard
