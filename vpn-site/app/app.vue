@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const brand = useRuntimeConfig().public.edition
+updateAppConfig({ ui: { colors: { primary: brand.color } } })
 useHead({
   htmlAttrs: { lang: 'pt-BR' },
   link: [
