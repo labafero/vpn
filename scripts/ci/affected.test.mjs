@@ -3,16 +3,9 @@ import { test } from 'node:test'
 import { selectChecks } from './affected.mjs'
 
 const workspaces = [
-  { path: 'vpn-site', name: '@vpn/site', scripts: { build: 'nuxt build' } },
   {
-    path: 'vpn-news',
-    name: '@vpn/news',
-    scripts: { build: 'nuxt build' },
-    dependencies: { '@vpn/database': 'workspace:*', '@vpn/contracts': 'workspace:*' }
-  },
-  {
-    path: 'vpn-monitor',
-    name: '@vpn/monitor',
+    path: 'vpn-site',
+    name: '@vpn/site',
     scripts: { build: 'nuxt build' },
     dependencies: { '@vpn/database': 'workspace:*', '@vpn/contracts': 'workspace:*' }
   },
@@ -36,19 +29,11 @@ test('Site-only builds Site without a database', () => {
   })
 })
 test('shared package changes reach their consumers', () => {
-  assert.deepEqual(select(['packages/database/src/index.ts']).apps, [
-    '@vpn/news',
-    '@vpn/monitor',
-    '@vpn/sentry'
-  ])
-  assert.deepEqual(select(['packages/contracts/openapi.yaml']).apps, [
-    '@vpn/news',
-    '@vpn/monitor',
-    '@vpn/sentry'
-  ])
-  assert.equal(select(['packages/contracts/openapi.yaml']).database, true)
+  assert.deepEqual(select(['packages/database/src/index.ts']).apps, ['@vpn/site', '@vpn/sentry'])
+  assert.deepEqual(select(['packages/contracts/openapi.yaml']).apps, ['@vpn/site', '@vpn/sentry'])
+  assert.equal(select(['packages/contracts/openapi.yaml']).database, false)
 })
-test('database inputs run SQL and News prerender', () => {
+test('database inputs run SQL and builds', () => {
   for (const path of [
     'supabase/migrations/deleted.sql',
     'supabase/tests/policy.sql',
@@ -56,8 +41,8 @@ test('database inputs run SQL and News prerender', () => {
   ]) {
     assert.equal(select([path]).sql, true)
     assert.equal(select([path]).database, true)
-    assert.ok(select([path]).apps.includes('@vpn/news'))
-    assert.equal(select([path]).apps.length, 4)
+    assert.ok(select([path]).apps.includes('@vpn/site'))
+    assert.equal(select([path]).apps.length, 2)
   }
 })
 test('global configuration and manual mode run everything', () => {
@@ -67,10 +52,10 @@ test('global configuration and manual mode run everything', () => {
     'scripts/ci/affected.mjs',
     'new-global-config.json'
   ]) {
-    assert.equal(select([path]).apps.length, 4)
+    assert.equal(select([path]).apps.length, 2)
     assert.equal(select([path]).sql, true)
   }
-  assert.equal(select([], true).apps.length, 4)
+  assert.equal(select([], true).apps.length, 2)
   assert.equal(select([], true).sql, true)
 })
 test('documentation-only changes skip expensive checks', () => {
@@ -86,8 +71,7 @@ test('dependency graph propagates transitively through packages', () => {
     w.name === '@vpn/database' ? { ...w, devDependencies: { '@vpn/core': 'workspace:*' } } : w
   )
   assert.deepEqual(selectChecks(['packages/core/src/index.ts'], graph).apps, [
-    '@vpn/news',
-    '@vpn/monitor',
+    '@vpn/site',
     '@vpn/sentry'
   ])
 })

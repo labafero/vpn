@@ -6,8 +6,6 @@ Este arquivo fornece orientações ao trabalhar neste repositório.
 
 ```bash
 pnpm dev:site      # site principal em 0.0.0.0:3000
-pnpm dev:news      # portal público e redação em 0.0.0.0:3001
-pnpm dev:monitor   # portal privado em 0.0.0.0:3002
 pnpm dev:sentry    # API Nitro em 0.0.0.0:3003
 pnpm build         # build local de todos os workspaces (não é o fluxo padrão de entrega)
 pnpm lint          # ESLint de todos os workspaces

@@ -54,6 +54,10 @@ export default defineNuxtConfig({
   build: { transpile: ['@vpn/ui'] },
   routeRules: {
     '/auth/callback': { ssr: false },
+    '/news': { ssr: false },
+    '/monitor': { ssr: false },
+    '/admin': { ssr: false },
+    '/overlay': { ssr: false },
     '/monitor/**': { ssr: false },
     '/news/**': { ssr: false },
     '/admin/**': { ssr: false },

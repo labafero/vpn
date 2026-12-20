@@ -5,10 +5,7 @@ const db = useSupabaseClient()
 const { data, error } = await useAsyncData(
   () => 'portal-' + city.value,
   async () => {
-    let q = db
-      .from('posts')
-      .select('id,section,title,cover_url,cidade,published_at,destaque')
-      .lte('published_at', new Date().toISOString())
+    let q = db.from('posts').select('*').lte('published_at', new Date().toISOString())
     if (city.value) q = q.eq('cidade', city.value)
     const [articles, cities] = await Promise.all([
       q
@@ -18,7 +15,17 @@ const { data, error } = await useAsyncData(
       db.from('city_config').select('cidade_nome,slug')
     ])
     if (articles.error) throw articles.error
-    return { articles: articles.data, cities: cities.data || [] }
+    return {
+      articles: articles.data.map(({ id, section, title, cover_url, cidade, published_at }) => ({
+        id,
+        section,
+        title,
+        cover_url,
+        cidade,
+        published_at
+      })),
+      cities: cities.data || []
+    }
   }
 )
 useSeoMeta({ title: () => city.value || 'Últimas notícias' })
@@ -86,7 +93,7 @@ useSeoMeta({ title: () => city.value || 'Últimas notícias' })
           class="mb-4 aspect-video w-full rounded-lg object-cover"
         />
         <p class="text-sm font-bold uppercase tracking-wider text-primary">
-          {{ post.section }} · {{ post.cidade }} · {{ post.published_at.slice(0, 10) }}
+          {{ post.section || 'Geral' }} · {{ post.cidade }} · {{ post.published_at.slice(0, 10) }}
         </p>
         <h2
           class="mt-2 font-serif font-bold group-hover:underline"

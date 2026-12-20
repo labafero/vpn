@@ -40,7 +40,7 @@ test('real Git event comparisons, deletion, PR divergence and full fallback', ()
     )
   }
   try {
-    for (const name of ['site', 'news', 'monitor', 'sentry']) {
+    for (const name of ['site', 'sentry']) {
       mkdirSync(join(cwd, `vpn-${name}`))
       writeFileSync(
         join(cwd, `vpn-${name}/package.json`),
@@ -60,14 +60,14 @@ test('real Git event comparisons, deletion, PR divergence and full fallback', ()
       sql: false
     })
     git('checkout', '-q', '-b', 'diverged', base)
-    writeFileSync(join(cwd, 'vpn-monitor/unrelated.vue'), 'template')
+    writeFileSync(join(cwd, 'vpn-sentry/unrelated.vue'), 'template')
     const other = commit('unrelated base advancement')
     assert.deepEqual(
       select('pull_request', { pull_request: { base: { sha: other }, head: { sha: head } } }).apps,
       ['@vpn/site']
     )
     assert.equal(select('push', { before: '0'.repeat(40), after: head }).sql, true)
-    assert.equal(select('workflow_dispatch', {}).apps.length, 4)
+    assert.equal(select('workflow_dispatch', {}).apps.length, 2)
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }

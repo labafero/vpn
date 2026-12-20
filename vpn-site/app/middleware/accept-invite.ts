@@ -9,5 +9,8 @@ export default defineNuxtRouteMiddleware((to) => {
     )
   }
   if (!useSupabaseUser().value)
-    return navigateTo({ path: '/entrar', query: { return_to: window.location.origin + to.path } })
+    return navigateTo({
+      path: '/entrar',
+      query: { return_to: useRequestURL().origin + to.fullPath.split('#')[0] }
+    })
 })
