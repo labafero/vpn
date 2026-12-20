@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ClipDetail, MonitoringChannel } from '@vpn/contracts'
-import { captureTwitchCaptions } from '../../utils/twitch-captions'
+import { captureTwitchCaptions } from '~/utils/twitch-captions'
 
 definePageMeta({ layout: 'dashboard', middleware: 'auth', colorMode: 'dark' })
 const route = useRoute()
