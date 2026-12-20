@@ -43,7 +43,6 @@ export default defineNuxtConfig({
     sentryUrl: '',
     sentryProtectionBypassSecret: '',
     monitorOrigin: '',
-    authReturnOrigins: process.env.NUXT_AUTH_RETURN_ORIGINS || '',
     public: {
       edition: brand,
       vpnAuthUrl: process.env.NUXT_PUBLIC_VPN_AUTH_URL || vpnAppUrls.site,

@@ -10,7 +10,7 @@ de confiar em observações antigas deste arquivo.
 - Repositório: `/home/anils/labafero/vpn`, WSL2, Node 24 via NVM e pnpm 11.1.3.
   O shell inicia com Node 24.12.0 e `nvm use` seleciona 24.24.0. A CI usa Node 22.
 - Vercel CLI 68.10.0, Supabase CLI 2.119.0 e GitHub CLI 2.106.1 disponíveis.
-- Os quatro aplicativos têm `.env.example`. Os arquivos `.env` locais ainda não
+- Os dois aplicativos têm `.env.example`. Os arquivos `.env` locais ainda não
   estão configurados.
 
 ## Vercel
@@ -20,9 +20,7 @@ Equipe `anilson-lopes-projects`; os projetos estão vinculados ao repositório
 
 | Aplicativo | Projeto       | Domínio                    |
 | ---------- | ------------- | -------------------------- |
-| News       | `vpn-news`    | `vpn-news.labafero.com`    |
 | Site       | `vpn-site`    | `vpn.labafero.com`         |
-| Monitor    | `vpn-monitor` | `vpn-monitor.labafero.com` |
 | Sentry     | `vpn-sentry`  | `vpn-sentry.labafero.com`  |
 
 Os domínios de produção usam autenticação VPN própria; a proteção dos previews
@@ -30,7 +28,7 @@ permanece ativa. A interface do Monitor exige autenticação. Deployments de
 produção são direcionados por app; publicar um deles não autoriza publicar os
 demais.
 
-Deployments Git automáticos estão habilitados somente para `main` nos quatro
+Deployments Git automáticos estão habilitados somente para `main` nos dois
 projetos Vercel; o `ignoreCommand` cancela builds de preview e deixa a produção
 ser construída normalmente. Um evento de PR pode aparecer como deployment
 cancelado, sem URL de preview pronta. A produção de cada projeto acompanha
@@ -78,7 +76,19 @@ estado atual antes de diagnosticar qualquer falha.
 
 ## Twitch
 
-Callback OAuth do Sentry: `https://vpn-monitor.labafero.com/api/sentry/provider-connections/twitch/callback`.
+Para conectar um canal pelo Monitor, cadastre
+`https://vpn.labafero.com/api/sentry/provider-connections/twitch/callback`
+no [console da Twitch](https://dev.twitch.tv/console/apps) e use o mesmo valor em
+`NUXT_TWITCH_REDIRECT_URI` no Sentry. O valor de `NUXT_MONITOR_ORIGIN` nos dois
+projetos deve ser `https://vpn.labafero.com`. Confirme o retorno a
+`/monitor/conexao` após autorizar e após cancelar. Um 401 sem sessão confirma
+apenas a proteção da rota.
+
+O login da conta VPN via Twitch passa pelo Supabase Auth e usa o callback do
+provedor indicado pelo Supabase. O retorno ao Site usa `/auth/callback`.
+Revise os Redirect URLs do Supabase após a migração e retire as entradas dos
+domínios desativados e padrões que ainda os aceitem.
+
 EventSub aponta para `https://vpn-sentry.labafero.com/api/eventsub/twitch`.
 Client IDs, tokens e segredos não devem ser copiados para documentação ou
 mensagens.

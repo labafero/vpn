@@ -1,7 +1,5 @@
 import { buildAuthCallbackUrl, resolveAuthReturnTo } from '@vpn/auth'
 
-const AUTH_PORTAL_FALLBACK = 'https://vpn.labafero.com/'
-
 export interface AuthActionResult {
   ok: boolean
 }
@@ -89,13 +87,9 @@ export async function signUpWithEmail(
 
 export function resolveAuthReturnTarget(
   candidate: string | null | undefined,
-  allowedOrigins: readonly string[],
-  currentOrigin?: string
+  siteOrigin: string
 ): string {
-  const currentOriginIsAllowed = currentOrigin && allowedOrigins.includes(currentOrigin)
-  const fallback = currentOriginIsAllowed ? new URL('/', currentOrigin).href : AUTH_PORTAL_FALLBACK
-
-  return resolveAuthReturnTo(candidate, allowedOrigins, fallback)
+  return resolveAuthReturnTo(candidate, [siteOrigin], new URL('/', siteOrigin).href)
 }
 
 export function createAuthCallbackUrl(returnTo: string): string {
