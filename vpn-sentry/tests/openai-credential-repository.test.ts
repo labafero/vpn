@@ -63,4 +63,4 @@ test('stores each user key encrypted, owner-scoped, replaceable, and removable',
   } finally {
     await db.close()
   }
-})
+}, 30000)

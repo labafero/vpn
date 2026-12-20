@@ -72,10 +72,6 @@ jobs:
       - name: Prototype reset operation
         if: needs.scope.outputs.sql == 'true'
         run: scripts/ci/test-prototype-reset.sh
-      - name: Configure local public API for News prerender
-        if: contains(fromJSON(needs.scope.outputs.apps), '@vpn/news')
-        run: |
-          supabase status -o json | jq -r '"NUXT_PUBLIC_SUPABASE_URL=\(.API_URL)\nNUXT_PUBLIC_SUPABASE_KEY=\(.ANON_KEY)"' >> "$GITHUB_ENV"
       - name: Build affected applications
         if: needs.scope.outputs.apps != '[]'
         env:

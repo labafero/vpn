@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MonitoringChannel, MonitoringSession, MonitoringSessionPage } from '@vpn/contracts'
+
 definePageMeta({ layout: 'dashboard', middleware: 'auth', colorMode: 'dark' })
 const channels = ref<MonitoringChannel[]>([])
 const sessions = ref<MonitoringSession[]>([])

@@ -2,6 +2,7 @@
 const brand = useRuntimeConfig().public.edition
 const user = useSupabaseUser()
 </script>
+
 <template>
   <UHeader>
     <template #title>

@@ -42,14 +42,12 @@ export function selectChecks(files, workspaces, full = false) {
     }
   }
   const apps = workspaces.filter((w) => selected.has(w.name) && w.scripts?.build).map((w) => w.name)
-  return { code, apps, database: sql || apps.includes('@vpn/news'), sql }
+  return { code, apps, database: sql, sql }
 }
 
 function main() {
   const directories = [
     'vpn-site',
-    'vpn-news',
-    'vpn-monitor',
     'vpn-sentry',
     ...readdirSync('packages', { withFileTypes: true })
       .filter((entry) => entry.isDirectory())

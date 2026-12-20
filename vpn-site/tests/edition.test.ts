@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest'
 import { edition } from '../edition'
+
 test('editions have independent defaults and expose no credentials', () => {
   const other = edition({
     NUXT_PUBLIC_EDITION_NAME: 'Outra Cidade',

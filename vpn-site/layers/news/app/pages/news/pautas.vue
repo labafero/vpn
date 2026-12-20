@@ -89,6 +89,7 @@ async function publish() {
     )
 }
 </script>
+
 <template>
   <UDashboardPanel>
     <template #header>
