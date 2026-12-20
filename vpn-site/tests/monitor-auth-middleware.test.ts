@@ -1,9 +1,12 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 let result: { data: { claims: { sub: string; is_anonymous?: boolean } | null }; error: unknown }
-vi.stubGlobal('useRequestURL',()=>new URL('https://vpn.labafero.com'))
+vi.stubGlobal('useRequestURL', () => new URL('https://vpn.labafero.com'))
 let ready: Promise<void>
-const navigate = vi.fn((target: {path:string,query:Record<string,string>}) => 'https://vpn.labafero.com'+target.path+'?'+new URLSearchParams(target.query))
+const navigate = vi.fn(
+  (target: { path: string; query: Record<string, string> }) =>
+    'https://vpn.labafero.com' + target.path + '?' + new URLSearchParams(target.query)
+)
 vi.stubGlobal('defineNuxtRouteMiddleware', (handler: unknown) => handler)
 vi.stubGlobal('useSupabaseUser', () => ({ value: null }))
 vi.stubGlobal('useRuntimeConfig', () => ({
@@ -51,7 +54,7 @@ test('missing claims return to central sign-in with the full local route and que
   expect(redirect.searchParams.get('return_to')).toBe(
     'https://vpn.labafero.com/monitor/sessoes/session-1?tab=clips'
   )
-  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({path:'/entrar'}))
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ path: '/entrar' }))
 })
 
 test('anonymous claims do not open the private interface', async () => {

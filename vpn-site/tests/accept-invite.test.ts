@@ -2,7 +2,10 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 const stored = new Map<string, string>()
 const replaceState = vi.fn()
-const navigate = vi.fn((target: {path:string,query:Record<string,string>}) => 'https://vpn.labafero.com'+target.path+'?'+new URLSearchParams(target.query))
+const navigate = vi.fn(
+  (target: { path: string; query: Record<string, string> }) =>
+    'https://vpn.labafero.com' + target.path + '?' + new URLSearchParams(target.query)
+)
 let inviteHash = '#token=invite-secret'
 vi.stubGlobal('defineNuxtRouteMiddleware', (handler: unknown) => handler)
 vi.stubGlobal('useSupabaseUser', () => ({ value: null }))
@@ -40,10 +43,14 @@ test('stores the invite token only in session storage and returns through the ce
   const redirect = new URL(url)
 
   expect(stored.get('vpn-pending-invite')).toBe('invite-secret')
-  expect(replaceState).toHaveBeenCalledWith({ page: 1 }, '', '/monitor/convites/aceitar?source=email')
+  expect(replaceState).toHaveBeenCalledWith(
+    { page: 1 },
+    '',
+    '/monitor/convites/aceitar?source=email'
+  )
   expect(redirect.searchParams.get('return_to')).toBe(
     'https://vpn.labafero.com/monitor/convites/aceitar?source=email'
   )
   expect(url).not.toContain('invite-secret')
-  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({path:'/entrar'}))
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ path: '/entrar' }))
 })
