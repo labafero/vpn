@@ -28,7 +28,13 @@ try {
   Set-Content -LiteralPath "$runtime\python311._pth" -Encoding ASCII -Value @(
     'python311.zip', '.', 'Lib\site-packages', 'import site'
   )
-  & py.exe -3.11 -m pip --isolated install --disable-pip-version-check --only-binary=:all: --no-compile --no-warn-script-location --target "$runtime\Lib\site-packages" --constraint "$PSScriptRoot\windows-constraints.txt" $AgentWheel
+  $python = 'py.exe'
+  $pythonArgs = @('-3.11')
+  if ($env:VPN_BUILD_PYTHON) {
+    $python = $env:VPN_BUILD_PYTHON
+    $pythonArgs = @()
+  }
+  & $python @pythonArgs -m pip --isolated install --disable-pip-version-check --only-binary=:all: --no-compile --no-warn-script-location --target "$runtime\Lib\site-packages" --constraint "$PSScriptRoot\windows-constraints.txt" $AgentWheel
   if ($LASTEXITCODE) { throw 'Falha ao empacotar as dependências do agente.' }
   & "$runtime\python.exe" -B -X utf8 -c "import vpn_obs_agent, av, numpy, onnxruntime; from faster_whisper import WhisperModel"
   if ($LASTEXITCODE) { throw 'O Python embarcado não carregou o agente e o Whisper.' }

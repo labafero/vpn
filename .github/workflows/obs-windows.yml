@@ -1,0 +1,78 @@
+name: OBS Windows
+on:
+  pull_request:
+    paths: ['agent-obs/**', '.github/workflows/obs-windows.yml']
+  workflow_dispatch:
+  push:
+    tags: ['obs-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - name: Validate version and test agent
+        working-directory: agent-obs
+        run: |
+          $version = (Get-Content -Raw obs-plugin/buildspec.json | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid plugin version' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "obs-v$version") {
+            throw "Expected tag obs-v$version"
+          }
+          "VPN_BUILD_PYTHON=$((Get-Command python).Source)" >> $env:GITHUB_ENV
+          $env:PYTHONPATH = "$PWD/src"
+          python -m unittest discover -s tests -v
+      - name: Build agent wheel
+        run: python -m pip wheel --no-deps --wheel-dir agent-obs/dist ./agent-obs
+      - name: Prepare CMake and Inno Setup
+        run: |
+          python -m pip install cmake==3.30.5
+          if ($LASTEXITCODE) { throw 'CMake installation failed' }
+          $inno = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (!(Test-Path "$inno\Languages\BrazilianPortuguese.isl")) {
+            choco install innosetup --force -y --no-progress --install-arguments="'/LANG=english /COMPONENTS=compiler,languages'"
+          }
+      - name: Compile plugin and package embedded Whisper
+        run: ./agent-obs/obs-plugin/build-windows.ps1 -Configuration Release -OutputDirectory C:\obs-build
+      - name: Verify installer and write checksum
+        run: |
+          $setup = @(Get-ChildItem C:\obs-build\VPN-OBS-Setup-*.exe)
+          if ($setup.Count -ne 1 -or $setup[0].Length -lt 1MB) { throw 'Invalid installer' }
+          New-Item -ItemType Directory -Path artifact
+          Copy-Item $setup[0].FullName artifact
+          $hash = (Get-FileHash $setup[0].FullName -Algorithm SHA256).Hash
+          "$hash  $($setup[0].Name)" | Set-Content artifact/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VPN-OBS-Windows-x64
+          path: artifact/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/obs-v')
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VPN-OBS-Windows-x64
+      - name: Publish tagged installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" VPN-OBS-Setup-*.exe SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
