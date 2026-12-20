@@ -33,3 +33,9 @@ roadmap do produto.
 Na aba **Gatilhos**, as frases do canal conectado podem ser criadas, editadas e
 ativadas ou desativadas. O worker faz as chamadas autenticadas ao Sentry e
 recarrega a sessão local após cada operação.
+
+## Distribuição pelo GitHub
+
+Em Actions → OBS Windows, abra a execução de uma PR que altere o agente ou o plugin. Baixe o artefato VPN-OBS-Windows-x64 em até 14 dias. Extraia o ZIP e compare `Get-FileHash .\VPN-OBS-Setup-*.exe` com SHA256SUMS.txt antes de instalar. O instalador usa o domínio do Site, inclusive nas compilações de teste.
+
+Depois que o workflow entrar na branch padrão, use Run workflow e escolha a branch desejada, inclusive next-release. Para publicar, envie uma tag no formato `obs-v0.1.13` com a versão de buildspec.json e pyproject.toml. Somente o push da tag cria uma GitHub Release. PRs e execuções manuais geram apenas o artefato.

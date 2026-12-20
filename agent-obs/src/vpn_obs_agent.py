@@ -33,7 +33,6 @@ SAMPLE_RATE = 16000
 MAX_FRAMES = 48000
 MAX_PENDING_AUDIO_SECONDS = 300.0
 MAX_PENDING_AUDIO_BLOCKS = 32768
-NEWS_URL = "https://vpn-news.labafero.com"
 MONITOR_OVERLAYS = (
     ("Monitor · Handcam", "handcam"),
     ("Monitor · Handcam GIF", "handcam-gif"),
@@ -92,7 +91,7 @@ def _load_overlay_presets(session):
     presets.extend(
         {
             "name": name,
-            "url": f"{NEWS_URL}/{path}?broadcaster={user_id}",
+            "url": f"{MONITOR_URL}/{path}?broadcaster={user_id}",
             "width": 1920,
             "height": 1080,
         }
@@ -102,7 +101,7 @@ def _load_overlay_presets(session):
     presets.extend(
         {
             "name": name,
-            "url": f"{NEWS_URL}/{path}",
+            "url": f"{MONITOR_URL}/{path}",
             "width": 1920,
             "height": 1080,
         }
