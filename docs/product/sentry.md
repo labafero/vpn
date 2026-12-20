@@ -1,5 +1,9 @@
 # PRD — VPN Sentry
 
+## Próxima versão
+
+O servidor do Site assume o proxy do Monitor. Processamento, OAuth Twitch e credenciais privadas permanecem no Sentry. A [ADR 0005](../../docs/adr/0005-aplicacao-unificada.md) prevalece sobre a divisão atual descrita abaixo.
+
 ## Resumo
 
 O Sentry é o backend privado que valida identidade e consentimento, integra-se

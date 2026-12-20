@@ -1,5 +1,9 @@
 # PRD — VPN: rede de monitoramento e inteligência para roleplay
 
+## Próxima versão
+
+O portal jornalístico ocupa a home. Monitor e News compartilham sessão. Uma fonte autoriza a contribuição, a redação apura e um editor decide o que publicar. A [ADR 0005](docs/adr/0005-aplicacao-unificada.md) prevalece sobre a divisão atual descrita abaixo.
+
 ## Visão geral
 
 VPN significa **Virtual Private Network**. Neste produto, a VPN é uma rede

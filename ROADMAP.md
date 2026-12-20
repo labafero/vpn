@@ -1,5 +1,9 @@
 # Roadmap
 
+## Próxima versão
+
+A próxima entrega segue as onze etapas do [plano](docs/superpowers/plans/vpn-unificada.md), com validação conjunta em next-release antes da produção. A [ADR 0005](docs/adr/0005-aplicacao-unificada.md) prevalece sobre a divisão atual descrita abaixo.
+
 As fases organizam a evolução do produto. Os PRDs por app, as ADRs aceitas e
 [`docs/architecture/foundation.md`](docs/architecture/foundation.md) definem os
 requisitos e decisões vigentes.
