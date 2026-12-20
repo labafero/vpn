@@ -21,6 +21,8 @@ jobs:
         with:
           python-version: '3.11'
           architecture: x64
+      - name: Install audio test dependency
+        run: python -m pip install -c agent-obs/obs-plugin/windows-constraints.txt numpy
       - name: Validate version and test agent
         working-directory: agent-obs
         run: |
@@ -31,7 +33,13 @@ jobs:
           }
           "VPN_BUILD_PYTHON=$((Get-Command python).Source)" >> $env:GITHUB_ENV
           $env:PYTHONPATH = "$PWD/src"
-          python -m unittest discover -s tests -v
+          python -m unittest discover -s tests -v 2> test-report.txt
+          $status = $LASTEXITCODE
+          Get-Content test-report.txt
+          if ($status) {
+            Get-Content test-report.txt | Select-Object -Last 16 | ForEach-Object { Write-Output "::error::$_" }
+            exit $status
+          }
       - name: Build agent wheel
         run: python -m pip wheel --no-deps --wheel-dir agent-obs/dist ./agent-obs
       - name: Prepare CMake and Inno Setup
