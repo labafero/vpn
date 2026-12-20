@@ -74,3 +74,7 @@ Este vínculo concede somente acesso editorial. Ele não cria nem altera uma
 linha em `public.user_roles` e não concede o papel global `vpn_admin`.
 
 Referências oficiais: [convidar usuários pelo Supabase Auth](https://supabase.com/docs/guides/auth/users) e [configurar o SMTP do Supabase Auth](https://supabase.com/docs/guides/auth/auth-smtp).
+
+## Instalação unificada
+
+Confirme manualmente o UUID da conta proprietária em Auth. Como operador do banco, em uma transação, insira esse UUID em public.news_owners(user_id) e public.editorial_members(user_id) com ON CONFLICT DO NOTHING. Para remover acesso central retire ambas as linhas e confira também news_team. Nunca dê editorial_members a um delegado regional. A ausência de atribuição corresponde ao cidadão. O painel /admin delega editor e repórter por slug da cidade. Remover a linha revoga leituras futuras. Consentimento de captura e compartilhamento editorial são independentes.
