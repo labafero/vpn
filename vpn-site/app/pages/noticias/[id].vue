@@ -17,6 +17,7 @@ useSeoMeta({
   ogImage: post.value.cover_url
 })
 </script>
+
 <template>
   <article
     v-if="post"

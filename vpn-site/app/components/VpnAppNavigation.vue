@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const user = useSupabaseUser()
 </script>
+
 <template>
   <UHeader>
     <template #title>
