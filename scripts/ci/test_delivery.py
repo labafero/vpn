@@ -64,15 +64,23 @@ class DeliveryTest(unittest.TestCase):
     @patch('delivery.github')
     def test_current(self, github):
         run = dict(head_branch='topic', head_sha='tested', pull_requests=[])
-        pr = dict(head=dict(sha='tested', repo=dict(full_name=d.REPO)),
+        pr = dict(state='open', merged_at=None, head=dict(sha='tested', repo=dict(full_name=d.REPO)),
                   base=dict(sha='main-sha'), user=dict(id=89232048), number=42)
         github.return_value = [pr]
         self.assertEqual(d.current(run), 42)
-        for bad in [[], [dict(pr, base=dict(sha='advanced'))],
+        self.assertEqual(d.current(run, planning=True), 42)
+        merged = dict(pr, state='closed', merged_at='2026-12-26T22:37:27Z')
+        github.return_value = [merged]
+        self.assertIsNone(d.current(run, planning=True))
+        with self.assertRaises(SystemExit):
+            d.current(run)
+        for bad in [[dict(merged, merged_at=None)], [], [dict(pr, base=dict(sha='advanced'))],
                     [dict(pr, head=dict(sha='updated'))], [dict(pr, user=dict(id=0))]]:
             github.return_value = bad
             with self.assertRaises(SystemExit):
                 d.current(run)
+            with self.assertRaises(SystemExit):
+                d.current(run, planning=True)
 
     @patch('delivery.current', side_effect=SystemExit('stale'))
     @patch('delivery.command')
