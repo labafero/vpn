@@ -1,0 +1,25 @@
+name: Validar migrations sem escrita
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    name: Simular migrations de VPN_RP sem aplicar SQL
+    if: github.repository == 'labafero/vpn' && github.ref == 'refs/heads/main'
+    environment: supabase-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+      - name: Conferir conexão, simular e comparar histórico
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python3 -B scripts/ci/dry_run.py
