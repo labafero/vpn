@@ -341,23 +341,38 @@ export interface paths {
         patch: operations["setChannelMonitoring"];
         trace?: never;
     };
-    "/overlays/{id}": {
+    "/overlays/access": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        /** Lê a chave OBS ativa do canal do dono */
+        /** Lê o token OBS da conta pelo dono ou agente pareado ao canal selecionado */
         get: operations["readObsOverlayAccess"];
-        /** Salva a chave ativa fornecida pelo dono sem substituir o link */
-        put: operations["rememberObsOverlayKey"];
-        /** Gera uma chave OBS para o canal do dono e substitui a anterior */
+        /** Seleciona ou desvincula o canal usado pelo Monitor */
+        put: operations["selectObsOverlayChannel"];
+        /** Emite ou substitui o token OBS da conta */
         post: operations["issueObsOverlayKey"];
-        /** Revoga a chave OBS do canal do dono */
+        /** Revoga o token OBS da conta */
         delete: operations["revokeObsOverlayKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/overlays/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Valida o token OBS e identifica o transmissor quando há acesso editorial */
+        get: operations["resolveObsOverlaySource"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -466,8 +481,13 @@ export interface components {
     schemas: {
         ObsOverlayAccess: {
             key: string | null;
-            /** @description Existe uma chave ativa anterior que ainda pode ser salva pelo dono. */
-            legacy: boolean;
+            /** Format: uuid */
+            channelId: string | null;
+            editorial: boolean;
+        };
+        ObsOverlaySource: {
+            /** Format: uuid */
+            broadcasterId: string | null;
         };
         ObsAgentCredentialRequest: {
             /** Format: uuid */
@@ -2049,9 +2069,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -2076,24 +2094,23 @@ export interface operations {
             };
         };
     };
-    rememberObsOverlayKey: {
+    selectObsOverlayChannel: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    key: string;
+                    /** Format: uuid */
+                    channelId: string | null;
                 };
             };
         };
         responses: {
-            /** @description Chave ativa salva */
+            /** @description Seleção atualizada */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2117,9 +2134,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -2148,9 +2163,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                id: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -2161,6 +2174,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erro da solicitação */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    resolveObsOverlaySource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Token válido */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObsOverlaySource"];
+                };
             };
             /** @description Erro da solicitação */
             default: {

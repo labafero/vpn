@@ -15,6 +15,30 @@ from vpn_obs_pairing import MONITOR_URL, PairingServer
 from vpn_obs_state import forget_session, load_session, open_vpn_request, save_session
 
 
+class OverlayTests(unittest.TestCase):
+    @patch("vpn_obs_agent.open_vpn_request")
+    def test_uses_only_the_account_key_created_in_the_panel(self, request):
+        from vpn_obs_agent import _load_overlay_presets
+
+        session = {"sentryApiUrl": "https://example.test", "channelId": "selected"}
+        key = "x" * 43
+        request.return_value = io.BytesIO(json.dumps({
+            "channelId": "selected", "key": key, "editorial": True
+        }).encode())
+        presets = _load_overlay_presets(session)
+        self.assertEqual(len(presets), 11)
+        for preset in presets:
+            self.assertTrue(preset["url"].startswith(f"{MONITOR_URL}/overlays/"))
+            self.assertTrue(preset["url"].endswith(f"#{key}"))
+        request.return_value = io.BytesIO(b'{"key":null}')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(_load_overlay_presets(session), [])
+        self.assertEqual(request.call_count, 2)
+        for call in request.call_args_list:
+            self.assertEqual(call.args[0], "https://example.test/overlays/access")
+            self.assertNotIn("method", call.kwargs)
+
+
 class DetectionTests(unittest.TestCase):
     def test_normalizes_case_and_punctuation(self):
         self.assertEqual(normalize("AÇÃO, AGORA!"), "ação agora")

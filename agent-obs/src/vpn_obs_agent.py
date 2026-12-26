@@ -40,13 +40,13 @@ MONITOR_OVERLAYS = (
     ("Monitor · Tarja inferior", "tarja-inferior"),
 )
 NEWS_OVERLAYS = (
-    ("News · Jornal", "overlay"),
-    ("News · Spectrum", "overlay/spectrum"),
-    ("News · Sinal da transmissão", "overlay/stream-signal"),
-    ("News · Sinal Deck", "overlay/stream-signal-deck"),
-    ("News · Sinal Deck aleatório", "overlay/stream-signal-deck-random"),
-    ("News · Idle", "overlay/idle"),
-    ("News · Sem sinal", "overlay/no-signal"),
+    ("News · Jornal", "jornal"),
+    ("News · Spectrum", "spectrum"),
+    ("News · Sinal da transmissão", "stream-signal"),
+    ("News · Sinal Deck", "stream-signal-deck"),
+    ("News · Sinal Deck aleatório", "stream-signal-deck-random"),
+    ("News · Idle", "idle"),
+    ("News · Sem sinal", "no-signal"),
 )
 
 
@@ -63,52 +63,28 @@ def _user_id(access_token: str) -> str:
 
 
 def _load_overlay_presets(session):
-    endpoint = f"{session['sentryApiUrl']}/overlays/{session['channelId']}"
+    endpoint = f"{session['sentryApiUrl']}/overlays/access"
     try:
         with open_vpn_request(endpoint, session, on_refresh=save_session) as response:
             access = json.loads(response.read())
-        if isinstance(access, dict) and not access.get("key") and not access.get("legacy"):
-            with open_vpn_request(endpoint, session, on_refresh=save_session, method="POST") as response:
-                access = json.loads(response.read())
     except Exception:
-        emit_event("warning", message="Não foi possível preparar os overlays do Monitor.")
-        access = {}
+        emit_event("warning", message="Não foi possível consultar o token de overlays.")
+        return []
 
     key = access.get("key") if isinstance(access, dict) else None
-    presets = []
-    if isinstance(key, str):
-        presets.extend(
-            {
-                "name": name,
-                "url": f"{MONITOR_URL}/monitor/overlays/{layout}#{key}",
-                "width": 1920,
-                "height": 1080,
-            }
-            for name, layout in MONITOR_OVERLAYS
-        )
-
-    user_id = session["userId"]
-    presets.extend(
+    if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", key) or access.get("channelId") != session["channelId"]:
+        emit_event("warning", message="Crie o token em Overlays e selecione este canal na aba Monitor.")
+        return []
+    sources = MONITOR_OVERLAYS + (NEWS_OVERLAYS if access.get("editorial") else ())
+    return [
         {
             "name": name,
-            "url": f"{MONITOR_URL}/{path}?broadcaster={user_id}",
+            "url": f"{MONITOR_URL}/overlays/{slug}#{key}",
             "width": 1920,
             "height": 1080,
         }
-        for name, path in NEWS_OVERLAYS
-        if path not in ("overlay/idle", "overlay/no-signal")
-    )
-    presets.extend(
-        {
-            "name": name,
-            "url": f"{MONITOR_URL}/{path}",
-            "width": 1920,
-            "height": 1080,
-        }
-        for name, path in NEWS_OVERLAYS
-        if path in ("overlay/idle", "overlay/no-signal")
-    )
-    return presets
+        for name, slug in sources
+    ]
 
 
 def _session_from_disk():

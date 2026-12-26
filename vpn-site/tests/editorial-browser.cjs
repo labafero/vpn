@@ -294,7 +294,10 @@ async function main() {
   overlay.setDefaultTimeout(15000)
   overlay.setDefaultNavigationTimeout(20000)
   await overlay.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.goto(`http://127.0.0.1:3010/overlay?broadcaster=${editor.id}`, {
+  await overlay.route('**/api/overlays/source', (route) =>
+    route.fulfill({ json: { broadcasterId: editor.id } })
+  )
+  await overlay.goto(`http://127.0.0.1:3010/overlays/jornal#${'a'.repeat(43)}`, {
     waitUntil: 'domcontentloaded'
   })
   await overlay.waitForFunction(

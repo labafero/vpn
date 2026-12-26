@@ -135,7 +135,9 @@ timestamp.
 
 ## Overlays para OBS
 
-Em `/overlays`, na aba Cenas,, quatro cenas animadas em loop cobrem início, pausa, encerramento e fora do ar. A cena acompanha as dimensões da Fonte de Navegador, incluindo 1920 × 1080 e 2560 × 1080. Os links públicos em `/monitor/cenas/[cena]` exibem apenas a arte, sem dados do canal ou credenciais.
+O painel e o agente usam `/overlays/<nome>#<token>` nas fontes de navegador. O token é único por conta VPN. A opção de dados fica antes do fragmento, como em `/overlays/cinema?dados=1#<token>`. Qualquer pessoa com um dos links pode ler o feed do canal selecionado. O dono deve manter todos os links em segredo.
+
+Em `/overlays`, a aba Cenas oferece quatro cenas animadas em loop para início, pausa, encerramento e fora do ar. A cena acompanha as dimensões da Fonte de Navegador, incluindo 1920 × 1080 e 2560 × 1080.
 
 O dono do canal pode gerar quatro fontes de navegador inspiradas no Overlay Deck,
 com prévias e fontes de navegador de 1920 × 1080 para uma captura de
@@ -154,12 +156,7 @@ público do VPN News fica visível junto às manchetes. A opção `dados=1` abre
 na mesma fonte, o painel de canal, consentimentos, gatilhos, sessões, clipes e
 detecções.
 
-A emissão ocorre no Monitor autenticado. O OBS abre a URL sem login e recebe
-acesso de leitura ao canal pela chave no fragmento da URL. O mesmo link pode
-ser aberto e copiado pelo dono no Monitor até ser substituído ou desativado.
-Após reconectar o canal à Twitch, o dono deve emitir uma nova chave. Para exibir
-um link ativo gerado antes dessa mudança, o dono pode colar a URL do OBS uma
-vez e continuar usando o mesmo endereço.
+O dono cria, substitui ou revoga o token em Overlays, sem depender da Twitch. Na aba Monitor, escolhe ou desvincula o canal que fornece os dados sem trocar a URL. Reconectar a Twitch exige selecionar novamente o canal. A aba News exige acesso editorial. As fontes anteriores com UUID ou chave de canal devem ser atualizadas uma vez no OBS.
 
 O plugin VPN para OBS reutiliza o pareamento autenticado do Monitor, pode emitir
 cenas predefinidas para cada overlay do Monitor sem copiar links e apresenta o

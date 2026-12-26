@@ -170,7 +170,7 @@ async function run() {
       )
     }
 
-    await page.goto(new URL('/overlay/idle', newsUrl).href, { waitUntil: 'domcontentloaded' })
+    await page.goto(new URL('/overlays/idle', newsUrl).href, { waitUntil: 'domcontentloaded' })
     assert.equal(await page.getByRole('navigation', { name: 'Navegação VPN' }).count(), 0)
 
     await page.goto(new URL('/conexao', monitorUrl).href, { waitUntil: 'domcontentloaded' })

@@ -7,13 +7,13 @@ export function allowSentryRequest(
 ): boolean {
   const allowed: Record<string, string[]> = {
     me: ['GET'],
+    'overlays/access': ['GET', 'POST', 'PUT', 'DELETE'],
     'me/openai-credential': ['GET', 'POST', 'DELETE'],
     'provider-connections/twitch': ['GET', 'DELETE'],
     'provider-connections/twitch/authorize': ['POST'],
     'provider-connections/twitch/callback': ['GET']
   }
   const dynamic: Record<string, string[]> = {
-    'overlays/[uuid]': ['GET', 'POST', 'PUT', 'DELETE'],
     'channels/[uuid]/monitoring': ['PATCH'],
     'channels/[uuid]/clip-consent': ['GET', 'PATCH'],
     'channels/[uuid]/clips': ['GET', 'POST'],

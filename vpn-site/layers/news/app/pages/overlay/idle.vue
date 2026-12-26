@@ -7,7 +7,7 @@
 </template>
 
 <script lang="ts" setup>
-definePageMeta({ layout: 'overlay', colorMode: 'dark' })
+definePageMeta({ path: '/overlays/idle', layout: 'overlay', colorMode: 'dark' })
 useHead({ title: 'Overlay Monitoramento' })
 
 const { init, initialized } = useOverlayState()

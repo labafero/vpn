@@ -1,16 +1,16 @@
 <script setup lang="ts">
 const { authorized, refresh } = useEditorialAccess()
-const user = useSupabaseUser()
+defineProps<{ credential: string | null }>()
 const failed = ref(false)
 const checking = ref(true)
 const sources = [
-  ['Jornal', ''],
-  ['Monitoramento', '/idle'],
-  ['Spectrum', '/spectrum'],
-  ['Sem sinal', '/no-signal'],
-  ['Sinal da transmissão', '/stream-signal'],
-  ['Deck da transmissão', '/stream-signal-deck'],
-  ['Deck com manchete aleatória', '/stream-signal-deck-random']
+  ['Jornal', 'jornal'],
+  ['Monitoramento', 'idle'],
+  ['Spectrum', 'spectrum'],
+  ['Sem sinal', 'no-signal'],
+  ['Sinal da transmissão', 'stream-signal'],
+  ['Deck da transmissão', 'stream-signal-deck'],
+  ['Deck com manchete aleatória', 'stream-signal-deck-random']
 ] as const
 
 async function checkAccess() {
@@ -43,15 +43,15 @@ onMounted(checkAccess)
       Tentar verificar o acesso novamente
     </UButton>
     <div
-      v-else-if="authorized && user?.sub"
+      v-else-if="authorized"
       class="divide-y divide-default"
     >
       <ObsSource
-        v-for="[label, path] in sources"
+        v-for="[label, slug] in sources"
         :key="label"
         :label="label"
-        :path="`/overlay${path}`"
-        :query="{ broadcaster: user.sub }"
+        :slug="slug"
+        :credential="credential"
       />
     </div>
     <p

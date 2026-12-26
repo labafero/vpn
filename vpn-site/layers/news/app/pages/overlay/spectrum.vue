@@ -10,7 +10,7 @@
 </template>
 
 <script lang="ts" setup>
-definePageMeta({ layout: 'overlay', colorMode: 'dark' })
+definePageMeta({ path: '/overlays/spectrum', layout: 'overlay', colorMode: 'dark' })
 useHead({ title: 'Overlay Spectrum' })
 
 const { init, initialized, broadcasterId } = useOverlayState()
@@ -18,7 +18,7 @@ const { init, initialized, broadcasterId } = useOverlayState()
 if (!broadcasterId.value) {
   throw createError({
     statusCode: 400,
-    statusMessage: 'Parâmetro broadcaster é obrigatório'
+    statusMessage: 'Identificador da transmissão ausente'
   })
 }
 

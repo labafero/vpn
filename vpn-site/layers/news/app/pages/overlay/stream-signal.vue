@@ -5,7 +5,7 @@
 </template>
 
 <script lang="ts" setup>
-definePageMeta({ layout: 'overlay', colorMode: 'dark' })
+definePageMeta({ path: '/overlays/stream-signal', layout: 'overlay', colorMode: 'dark' })
 useHead({
   title: 'Sinal da transmissão',
   htmlAttrs: { style: 'background: transparent' },

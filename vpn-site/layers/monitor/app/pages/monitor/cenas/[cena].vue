@@ -2,7 +2,8 @@
 import { obsScenes } from '~/utils/obs-scenes'
 
 definePageMeta({
-  layout: false,
+  path: '/overlays/:cena(comecando|pausa|encerrando|fora-do-ar)',
+  layout: 'overlay',
   validate: (route) => obsScenes.some((scene) => scene.slug === route.params.cena)
 })
 const route = useRoute()

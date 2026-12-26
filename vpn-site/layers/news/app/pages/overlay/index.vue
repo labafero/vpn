@@ -42,7 +42,7 @@
 </template>
 
 <script lang="ts" setup>
-definePageMeta({ layout: 'overlay', colorMode: 'dark' })
+definePageMeta({ path: '/overlays/jornal', layout: 'overlay', colorMode: 'dark' })
 useHead({ title: 'Overlay Jornal' })
 
 const { init, initialized, broadcasterId, broadcastTitle, characterConfig } = useOverlayState()
@@ -50,7 +50,7 @@ const { init, initialized, broadcasterId, broadcastTitle, characterConfig } = us
 if (!broadcasterId.value) {
   throw createError({
     statusCode: 400,
-    statusMessage: 'Parâmetro broadcaster é obrigatório'
+    statusMessage: 'Identificador da transmissão ausente'
   })
 }
 

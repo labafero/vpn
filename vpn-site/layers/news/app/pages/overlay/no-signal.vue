@@ -9,6 +9,6 @@
 </template>
 
 <script lang="ts" setup>
-definePageMeta({ layout: 'overlay', colorMode: 'dark' })
+definePageMeta({ path: '/overlays/no-signal', layout: 'overlay', colorMode: 'dark' })
 useHead({ title: 'Sem sinal' })
 </script>

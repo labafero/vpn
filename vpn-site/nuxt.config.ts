@@ -55,14 +55,13 @@ export default defineNuxtConfig({
     '/auth/callback': { ssr: false },
     '/news': { ssr: false },
     '/overlays': { ssr: false },
+    '/overlays/**': { ssr: false },
     '/transmissao': { ssr: false },
     '/monitor': { ssr: false },
     '/admin': { ssr: false },
-    '/overlay': { ssr: false },
     '/monitor/**': { ssr: false },
     '/news/**': { ssr: false },
-    '/admin/**': { ssr: false },
-    '/overlay/**': { ssr: false }
+    '/admin/**': { ssr: false }
   },
   compatibilityDate: '2026-06-07',
   eslint: {

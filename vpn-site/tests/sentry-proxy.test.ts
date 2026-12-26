@@ -167,8 +167,8 @@ test('clip routes require strict UUID, method and CSRF', () => {
   ).toBe(false)
 })
 
-test('reads existing OBS access and protects importing a key', () => {
-  const path = 'overlays/00000000-0000-0000-0000-000000000001'
+test('reads account OBS access and protects channel selection', () => {
+  const path = 'overlays/access'
   expect(allowSentryRequest(path, 'GET', undefined, undefined, origin)).toBe(true)
   expect(allowSentryRequest(path, 'PUT', origin, '1', origin)).toBe(true)
   expect(allowSentryRequest(path, 'PUT', origin, undefined, origin)).toBe(false)

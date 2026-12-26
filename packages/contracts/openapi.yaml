@@ -815,12 +815,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MonitoringChannel' }
-  /overlays/{id}:
-    parameters:
-      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  /overlays/access:
     get:
       operationId: readObsOverlayAccess
-      summary: Lê a chave OBS ativa do canal do dono
+      summary: Lê o token OBS da conta pelo dono ou agente pareado ao canal selecionado
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -835,7 +833,7 @@ paths:
               schema: { $ref: '#/components/schemas/ApiError' }
     post:
       operationId: issueObsOverlayKey
-      summary: Gera uma chave OBS para o canal do dono e substitui a anterior
+      summary: Emite ou substitui o token OBS da conta
       security: [{ bearerAuth: [] }]
       responses:
         '200':
@@ -850,8 +848,8 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ApiError' }
     put:
-      operationId: rememberObsOverlayKey
-      summary: Salva a chave ativa fornecida pelo dono sem substituir o link
+      operationId: selectObsOverlayChannel
+      summary: Seleciona ou desvincula o canal usado pelo Monitor
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -860,12 +858,12 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [key]
+              required: [channelId]
               properties:
-                key: { type: string, pattern: '^[A-Za-z0-9_-]{43}$' }
+                channelId: { type: [string, 'null'], format: uuid }
       responses:
         '200':
-          description: Chave ativa salva
+          description: Seleção atualizada
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ObsOverlayAccess' }
@@ -876,10 +874,26 @@ paths:
               schema: { $ref: '#/components/schemas/ApiError' }
     delete:
       operationId: revokeObsOverlayKey
-      summary: Revoga a chave OBS do canal do dono
+      summary: Revoga o token OBS da conta
       security: [{ bearerAuth: [] }]
       responses:
         '204': { description: Chave removida }
+        default:
+          description: Erro da solicitação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /overlays/source:
+    get:
+      operationId: resolveObsOverlaySource
+      summary: Valida o token OBS e identifica o transmissor quando há acesso editorial
+      security: [{ obsOverlayKey: [] }]
+      responses:
+        '200':
+          description: Token válido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsOverlaySource' }
         default:
           description: Erro da solicitação
           content:
@@ -1006,12 +1020,17 @@ components:
     ObsOverlayAccess:
       type: object
       additionalProperties: false
-      required: [key, legacy]
+      required: [key, channelId, editorial]
       properties:
         key: { type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{43}$' }
-        legacy:
-          type: boolean
-          description: Existe uma chave ativa anterior que ainda pode ser salva pelo dono.
+        channelId: { type: [string, 'null'], format: uuid }
+        editorial: { type: boolean }
+    ObsOverlaySource:
+      type: object
+      additionalProperties: false
+      required: [broadcasterId]
+      properties:
+        broadcasterId: { type: [string, 'null'], format: uuid }
     ObsAgentCredentialRequest:
       type: object
       additionalProperties: false

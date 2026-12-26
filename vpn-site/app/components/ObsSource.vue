@@ -2,18 +2,18 @@
 const props = defineProps<{
   label: string
   description?: string
-  path: string
+  slug: string
   query?: Record<string, string>
-  credential?: string
+  credential: string | null
   disabled?: boolean
 }>()
 
 const origin = useRequestURL().origin
 const url = computed(() => {
-  if (props.disabled) return ''
-  const source = new URL(props.path, origin)
+  if (props.disabled || !props.credential) return ''
+  const source = new URL(`/overlays/${props.slug}`, origin)
   if (props.query) source.search = new URLSearchParams(props.query).toString()
-  if (props.credential) source.hash = props.credential
+  source.hash = props.credential
   return source.href
 })
 const toast = useToast()

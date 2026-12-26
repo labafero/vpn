@@ -8,7 +8,7 @@
 </template>
 
 <script lang="ts" setup>
-definePageMeta({ layout: 'overlay', colorMode: 'dark' })
+definePageMeta({ path: '/overlays/stream-signal-deck', layout: 'overlay', colorMode: 'dark' })
 useHead({ title: 'Deck da transmissão' })
 
 const { init, broadcasterId } = useOverlayState()
@@ -16,7 +16,7 @@ const { init, broadcasterId } = useOverlayState()
 if (!broadcasterId.value) {
   throw createError({
     statusCode: 400,
-    statusMessage: 'Parâmetro broadcaster é obrigatório'
+    statusMessage: 'Identificador da transmissão ausente'
   })
 }
 
