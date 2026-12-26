@@ -1,0 +1,90 @@
+name: Entrega da PR
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'labafero/vpn' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      migrations: ${{ steps.plan.outputs.migrations }}
+      number: ${{ steps.plan.outputs.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/delivery.py plan
+
+  migrate:
+    needs: plan
+    if: needs.plan.outputs.migrations == 'true'
+    name: Migrations VPN_RP • PR ${{ needs.plan.outputs.number }} • ${{ github.event.workflow_run.head_sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: supabase-production
+    concurrency:
+      group: vpn-rp-migrations
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+      - name: Conferir histórico, aplicar e verificar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python3 scripts/ci/delivery.py migrate
+
+  preview:
+    needs: [plan, migrate]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.migrate.result == 'success' ||
+      (needs.plan.outputs.migrations == 'false' && needs.migrate.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment:
+      name: pr-preview
+      url: https://vpn-pr-${{ needs.plan.outputs.number }}.labafero.com
+    concurrency:
+      group: vpn-preview-${{ needs.plan.outputs.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --global vercel@68.10.0
+      - name: Publicar Sentry e Site do SHA validado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          SUPABASE_URL: ${{ vars.NUXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.NUXT_PUBLIC_SUPABASE_KEY }}
+        run: python3 scripts/ci/delivery.py preview

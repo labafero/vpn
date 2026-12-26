@@ -11,9 +11,12 @@ Os procedimentos operacionais vivem nas skills e workflows versionados do projet
 Exemplos de pedidos ao Codex:
 
 - “Use `$vpn-environment` para preparar esta máquina e verificar os acessos.”
-- “Use `$vpn-release` para publicar o preview desta PR e validar a alteração.”
+- “Já fiz os logins. Retome com `$vpn-environment` e confirme os acessos hospedados.”
+- “Use `$vpn-release` para validar o preview do SHA atual da minha PR.”
 - “Use `$vpn-release` para acompanhar este deployment até conferir a interface.”
 - “Use `$vpn-release` para publicar somente o Site em produção; a versão local já está aprovada.”
+
+Priorizar CI e serviços hospedados. A preparação habitual exige somente as validações locais necessárias e dispensa a instalação de um fork.
 
 ## Instalação limpa para distribuição como fork
 
@@ -28,10 +31,10 @@ pessoa que instala deve usar suas próprias contas e credenciais.
    exemplos versionados; nunca registrar seus valores.
 2. Criar um projeto Supabase novo, aplicar nele todas as migrations do fork e
    verificar que não há migrations pendentes.
-3. Vincular os quatro aplicativos a projetos Vercel próprios, configurar as
+3. Vincular Site e Sentry a projetos Vercel próprios, configurar as
    variáveis exigidas e publicar seguindo [publicação](../workflows/publicacao.md).
 4. Confirmar as superfícies públicas, concluir login e retorno autenticado ao
-   Monitor/News e validar uma operação autenticada do Sentry.
+   Site nas rotas `/monitor` e `/news` e validar uma operação autenticada do Sentry.
 
 Se algum passo depender de estado, segredo, conta ou instrução não disponível
 para quem fez o fork, a instalação ainda não passou. Repetir essa verificação

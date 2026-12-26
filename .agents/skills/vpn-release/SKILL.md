@@ -9,7 +9,9 @@ Seguir [publicação](../../../docs/workflows/publicacao.md), escolhendo apenas 
 
 Pré-requisitos ausentes pertencem a `vpn-environment`. Conta/projetos vêm de [ambientes](../../../docs/operations/environments.md), revalidados na plataforma. As regras gerais de entrega continuam em [entrega](../../../docs/workflows/entrega.md).
 
-Preview por Git: associar projeto, PR, branch, SHA completo e deployment. Produção direcionada: usar a raiz do monorepo e IDs confirmados; aprovação de produção não implica merge ou publicação dos outros aplicativos. Reutilizar autorizações compatíveis sem perguntar de novo. Não exigir outro preview quando o usuário aprovou a versão local e dispensou essa etapa.
+Antes de publicar Preview, seguir [Production e Preview](../../../docs/workflows/ambientes-pr.md). Confirmar a PR aberta, SHA, alias protegido e Sentry da própria PR. O Supabase `VPN_RP` é compartilhado com Production. Não exigir outro banco. Bloquear o preview se ele usar o Sentry de produção ou expuser credenciais privilegiadas. Não executar escritas ou migrations sem autorização específica.
+
+Acompanhar `entrega.yml` pelo número e SHA no resumo de `plan`. Somente migrations exigem revisão humana via **Review deployments**. Aguardar `migrate` concluído ou pulado e conferir os IDs dos dois deployments. Não duplicar o preview. Aprovação de migration não autoriza merge.
 
 Acompanhar estado real até READY ou falha, sem confiar em mensagens otimistas de `--no-wait`. O helper read-only [deployment_status.py](scripts/deployment_status.py) confere identidade, commit, target e alias; READY da plataforma ainda exige prova de UI. Consultar `python3 scripts/deployment_status.py --help` a partir desta skill, ou usar seu caminho completo.
 

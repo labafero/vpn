@@ -1,19 +1,21 @@
 ---
 name: vpn-environment
-description: Use quando preparar ou diagnosticar o ambiente local do VPN, ou quando compilar, iniciar e depurar uma integração local existente, incluindo ferramentas Windows executadas a partir do WSL.
+description: Use quando preparar o VPN, retomar após login, verificar acessos hospedados ou diagnosticar validações locais, ou quando compilar, iniciar e depurar uma integração local existente, incluindo ferramentas Windows executadas a partir do WSL.
 ---
 
 # Preparar o ambiente VPN
 
 Ler [preparação do ambiente](../../../docs/workflows/preparar-ambiente.md) e executar apenas as etapas ainda pendentes. Recuperar evidências e autorizações existentes antes de reinstalar ferramentas ou pedir login.
 
-O resultado esperado é desenvolvimento local com acesso verificado aos serviços hospedados. Build local completo das aplicações Nuxt não é o caminho padrão de entrega; para código que roda na Vercel, prefira PR, CI e o deploy automático após merge em `main`. Subir aplicativos, instalar Docker ou iniciar uma stack Supabase local só quando o objetivo exigir; isso não é requisito automático do setup.
+Priorizar GitHub, CI, Vercel e Supabase hospedado. Ao retomar após login, conferir as sessões, o acesso ao repositório e os destinos de Site e Sentry. Informar o que foi verificado e o que depende de credenciais privadas.
+
+Restringir a execução local às validações necessárias ao pedido. Preparar acessos dispensa instalar dependências dos apps, criar `.env`, iniciar servidores, fazer builds, instalar Docker ou subir Supabase local. Executar aplicativos ou compilar artefatos locais somente com pedido explícito. Para integrações nativas solicitadas, seguir a seção específica abaixo.
 
 Descobrir versões em `.nvmrc`, `package.json`, CI e [registro de ambientes](../../../docs/operations/environments.md). Revalidar conta/projeto usando CLI/API/MCP e conferir caminhos Linux no WSL. Vínculo ou login histórico não prova o estado desta máquina.
 
 Para Supabase, usar também a skill disponível `supabase`; não aplicar migrations para testar acesso. Segredos ficam fora do Git e do chat; login humano ocorre pelo fluxo oficial, com código inserido no terminal que o iniciou.
 
-Quando uma mudança exigir banco, trate o Supabase hospedado revalidado como destino de entrega; uma migration local ou um build da Vercel não altera o banco remoto. Verifique se há job de CI dedicado a migrations remotas e use-o se estiver configurado. Neste repositório, `.github/workflows/ci.yml` inicia uma stack Supabase isolada para testes e não aplica migrations no projeto hospedado; não confunda esse job com deploy do banco. Se não houver job remoto, use `supabase` para revisar e aplicar a migration no destino remoto e verificar o estado depois. Preserve a autorização específica para escrita no banco; merge de PR, por si só, não autoriza uma migration.
+Conferir os ambientes e nomes dos secrets conforme [Production e Preview](../../../docs/workflows/ambientes-pr.md). A CI testa SQL isoladamente. Apenas `migrate` de `entrega.yml` escreve no projeto compartilhado após revisão humana. Não usar a CLI para contornar aprovação ausente.
 
 ## Build e depuração de integrações locais
 
