@@ -18,7 +18,7 @@ useHead({
     <ObsSceneArt
       v-if="scene"
       :scene="scene"
-      class="w-[min(100vw,237.037vh)]"
+      class="size-full"
     />
   </main>
 </template>

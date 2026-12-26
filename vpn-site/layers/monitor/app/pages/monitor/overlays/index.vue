@@ -191,8 +191,8 @@ async function copyScene(scene: ObsScene) {
           Cenas animadas
         </h2>
         <p class="text-muted">
-          Copie o link para uma Fonte de Navegador de 2560 × 1080 no OBS. As cenas se repetem
-          automaticamente e funcionam sem conectar a Twitch.
+          Use o tamanho da transmissão na Fonte de Navegador do OBS, como 1920 × 1080 (16:9) ou 2560
+          × 1080 (ultrawide). As cenas se ajustam à fonte e se repetem automaticamente.
         </p>
         <div class="grid gap-5 md:grid-cols-2">
           <article

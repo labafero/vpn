@@ -19,52 +19,69 @@ const windows = [
     class="scene"
     :style="{ color: scene.color }"
   >
-    <img
-      :src="`/cenas/${scene.slug}.webp`"
-      :alt="scene.label"
-      width="2560"
-      height="1080"
-    />
-    <div
-      class="glow sun"
-      :style="{ top: (scene.sun / 1080) * 100 + '%' }"
-    />
-    <div class="glow beacon" />
-    <div class="meteor" />
-    <svg
-      viewBox="0 0 2560 1080"
-      aria-hidden="true"
-    >
-      <rect
-        v-for="([x, y], i) in windows"
-        :key="x"
-        :x="x"
-        :y="y"
-        width="6"
-        height="4"
-        fill="#fff4cf"
-        class="light"
-        :style="{ animationDelay: -i * 1.7 + 's' }"
+    <div class="landscape">
+      <div class="city">
+        <img
+          :src="`/cenas/${scene.slug}.webp`"
+          alt=""
+          width="2560"
+          height="1080"
+        />
+        <div
+          class="glow sun"
+          :style="{ top: (scene.sun / 1080) * 100 + '%' }"
+        />
+        <div class="glow beacon" />
+        <div class="meteor" />
+        <svg
+          viewBox="0 0 2560 1080"
+          aria-hidden="true"
+        >
+          <rect
+            v-for="([x, y], i) in windows"
+            :key="x"
+            :x="x"
+            :y="y"
+            width="6"
+            height="4"
+            fill="#fff4cf"
+            class="light"
+            :style="{ animationDelay: -i * 1.7 + 's' }"
+          />
+          <circle
+            v-for="i in 32"
+            :key="i"
+            :cx="1300 + ((i * 421) % 1210)"
+            :cy="35 + ((i * i * 83) % 300)"
+            :r="(i % 3) + 1"
+            fill="white"
+            class="light"
+            :style="{ animationDelay: -i * 0.7 + 's' }"
+          />
+        </svg>
+      </div>
+    </div>
+    <div class="titles">
+      <img
+        :src="`/cenas/${scene.slug}.webp`"
+        :alt="scene.label"
+        width="2560"
+        height="1080"
       />
-      <circle
-        v-for="i in 32"
-        :key="i"
-        :cx="1300 + ((i * 421) % 1210)"
-        :cy="35 + ((i * i * 83) % 300)"
-        :r="(i % 3) + 1"
-        fill="white"
-        class="light"
-        :style="{ animationDelay: -i * 0.7 + 's' }"
-      />
-      <rect
-        x="150"
-        y="365"
-        width="60"
-        height="6"
-        fill="white"
-        class="light"
-      />
-    </svg>
+      <svg
+        viewBox="0 0 2560 1080"
+        aria-hidden="true"
+      >
+        <rect
+          x="150"
+          y="365"
+          width="60"
+          height="6"
+          fill="white"
+          class="light"
+        />
+      </svg>
+    </div>
   </div>
 </template>
 
@@ -72,8 +89,40 @@ const windows = [
 .scene {
   position: relative;
   overflow: hidden;
-  aspect-ratio: 64 / 27;
+  container-type: size;
+  aspect-ratio: 16 / 9;
   background: #05090c;
+}
+/* Keep the skyline anchored to the right and scale the lettering independently. */
+.landscape {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(to right, transparent 35%, black 56%);
+}
+.city,
+.titles {
+  position: absolute;
+  aspect-ratio: 64 / 27;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.city {
+  right: 0;
+  width: max(100%, 237.03704cqh);
+  mask-image: linear-gradient(to right, transparent 54%, black 62%);
+}
+.titles {
+  left: 0;
+  width: min(100%, 237.03704cqh);
+  mask-image:
+    linear-gradient(to right, black 53%, transparent 62%),
+    linear-gradient(to bottom, transparent, black 5%, black 95%, transparent);
+  mask-composite: intersect;
+}
+@container (aspect-ratio < 2/1) {
+  .titles {
+    width: 90%;
+  }
 }
 img,
 svg {
