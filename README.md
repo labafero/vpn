@@ -30,4 +30,6 @@ Consulte [fundação](docs/architecture/foundation.md) para acesso, consentiment
 
 Na PR, conferir **Entrega da PR**, o SHA e o domínio de Preview. O [guia de ambientes](docs/workflows/ambientes-pr.md) descreve a aprovação das migrations e a validação do Site com o Sentry.
 
+Para conferir a conexão sem escrever no banco, use [Validar migrations sem escrita](docs/workflows/ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations). Aprove apenas a execução de simulação. A aprovação de `migrate` em **Entrega da PR** aplica SQL real.
+
 O Supabase é compartilhado com produção. Priorizar testes de leitura e verificar a autorização antes de modificar dados, conectar integrações ou publicar conteúdo. Para o plugin nativo, consultar o [agente OBS](agent-obs/README.md).

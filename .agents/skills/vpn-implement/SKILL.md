@@ -14,7 +14,7 @@ Do not use this workflow merely to run a repository-documented build, install, l
 ## Delivery defaults for VPN
 
 - Use PR CI and the [delivery workflow](../../../docs/workflows/ambientes-pr.md). After CI, Actions coordinates Vercel previews. Git deploys production from `main`. Never duplicate a deployment or merge without authorization.
-- Add append-only migrations compatible with live production. CI runs isolated SQL tests. Only the migration job requires human approval in `supabase-production` before preview. Never bypass it with a direct push. Verify the remote history separately.
+- Add append-only migrations compatible with live production. CI runs isolated SQL tests. In automatic PR delivery, only the migration job requires human approval in `supabase-production` before preview. Never bypass it with a direct push. Verify the remote history separately. For a credential or approval test, use the [manual dry run](../../../docs/workflows/ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) on `main`. Never add a dummy migration or infer write access from the simulation.
 - Prefer CI evidence for the current SHA and hosted validation. Limit local execution to necessary checks. Only start apps, run local builds (including the OBS DLL), or launch Docker or Supabase locally when explicitly requested.
 
 ## Before changing code

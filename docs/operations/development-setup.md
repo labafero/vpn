@@ -12,6 +12,7 @@ Exemplos de pedidos ao Codex:
 
 - “Use `$vpn-environment` para preparar esta máquina e verificar os acessos.”
 - “Já fiz os logins. Retome com `$vpn-environment` e confirme os acessos hospedados.”
+- “Use `$vpn-environment` para [validar a conexão de migrations sem escrita](../workflows/ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) e me enviar o link para aprovação.”
 - “Use `$vpn-release` para validar o preview do SHA atual da minha PR.”
 - “Use `$vpn-release` para acompanhar este deployment até conferir a interface.”
 - “Use `$vpn-release` para publicar somente o Site em produção; a versão local já está aprovada.”
