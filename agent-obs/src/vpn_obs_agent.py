@@ -41,12 +41,10 @@ MONITOR_OVERLAYS = (
 )
 NEWS_OVERLAYS = (
     ("News · Jornal", "jornal"),
-    ("News · Spectrum", "spectrum"),
     ("News · Sinal da transmissão", "stream-signal"),
     ("News · Sinal Deck", "stream-signal-deck"),
     ("News · Sinal Deck aleatório", "stream-signal-deck-random"),
     ("News · Idle", "idle"),
-    ("News · Sem sinal", "no-signal"),
 )
 
 

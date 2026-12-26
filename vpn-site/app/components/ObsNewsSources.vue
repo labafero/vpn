@@ -6,8 +6,6 @@ const checking = ref(true)
 const sources = [
   ['Jornal', 'jornal'],
   ['Monitoramento', 'idle'],
-  ['Spectrum', 'spectrum'],
-  ['Sem sinal', 'no-signal'],
   ['Sinal da transmissão', 'stream-signal'],
   ['Deck da transmissão', 'stream-signal-deck'],
   ['Deck com manchete aleatória', 'stream-signal-deck-random']

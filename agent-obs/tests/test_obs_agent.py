@@ -26,7 +26,8 @@ class OverlayTests(unittest.TestCase):
             "channelId": "selected", "key": key, "editorial": True
         }).encode())
         presets = _load_overlay_presets(session)
-        self.assertEqual(len(presets), 11)
+        self.assertEqual(len(presets), 9)
+        self.assertFalse(any(p["url"].split("#")[0].endswith(("/spectrum", "/no-signal")) for p in presets))
         for preset in presets:
             self.assertTrue(preset["url"].startswith(f"{MONITOR_URL}/overlays/"))
             self.assertTrue(preset["url"].endswith(f"#{key}"))

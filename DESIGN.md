@@ -131,7 +131,6 @@ Use as classes de espaçamento do Tailwind e mantenha ritmo consistente dentro d
 
 - **OverlayBroadcastStatus:** personagem, passaporte, telefone e título da transmissão.
 - **OverlayTinker / OverlayTinkerNews:** ticker de notícias e identidade da emissora.
-- **OverlaySpectrum / OverlaySpectrumMotion:** sinal, áudio e visualização espectral.
 - **OverlayRemoteLinkOsd:** estado de conexão, uplink, energia e nó remoto.
 - **OverlayRemoteLinkDeck:** painel técnico inferior com monitoramento de notícias e imagem de capa.
 - **OverlayRecord:** indicador REC e relógio.
