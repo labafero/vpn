@@ -1,8 +1,12 @@
 <template>
-  <div class="flex flex-col h-screen overflow-hidden">
-    <div class="bg-green-500 w-full h-full"></div>
-    <OverlayHighlights v-if="initialized" />
-    <OverlayTinker v-if="initialized" />
+  <div class="flex h-screen flex-col justify-end overflow-hidden">
+    <div
+      v-if="initialized"
+      class="bg-neutral-950 text-white"
+    >
+      <OverlayHighlights />
+      <OverlayTinker />
+    </div>
   </div>
 </template>
 
