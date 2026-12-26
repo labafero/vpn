@@ -30,3 +30,5 @@ Production e Preview compartilham banco, Auth e Storage. A escrita afeta produç
 - `pr-preview` dispensa aprovação. Definir nele o secret `VERCEL_TOKEN` da equipe e conferir as variáveis públicas do repositório `NUXT_PUBLIC_SUPABASE_URL` e `NUXT_PUBLIC_SUPABASE_KEY`. Não reutilizar sessões pessoais do terminal.
 - Na Vercel, manter produção em `main`, Preview protegido e o segredo do proxy `NUXT_SENTRY_PROTECTION_BYPASS_SECRET` somente no servidor do Site em Preview. Conferir credenciais de Preview do Sentry, origens e URLs de retorno antes de testar. Preservar credenciais privadas fora do navegador. Não disparar workers ou integrações reais como teste.
 - Fazer a primeira validação com uma PR interna sem SQL. Confirmar que `migrate` foi pulado, verificar o alias e sua remoção ao fechar. Exercitar a aprovação com uma mudança de banco real revisada. Não criar migrations de teste no banco compartilhado.
+
+Validação temporária do ciclo de publicação sem mudanças no banco.
