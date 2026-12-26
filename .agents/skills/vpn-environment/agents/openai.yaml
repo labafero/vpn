@@ -1,4 +1,4 @@
 interface:
   display_name: 'VPN: preparar ambiente'
-  short_description: 'Preparar máquina, CLIs e acessos do projeto VPN'
+  short_description: 'Verificar acessos e simular migrations sem escrita'
   default_prompt: 'Use $vpn-environment para verificar os acessos hospedados do VPN e limitar a execução local às validações necessárias.'

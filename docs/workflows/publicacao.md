@@ -21,7 +21,10 @@ Os arquivos de [Site](../../vpn-site/vercel.json) e [Sentry](../../vpn-sentry/ve
 
 1. Conferir número e head SHA via `gh pr view <numero> --json headRefName,headRefOid,url`. Conferir a CI com `gh pr checks <numero>`.
 2. Localizar a execução de `entrega.yml` e verificar o número e o SHA da PR no resumo de `plan`. O SHA do próprio workflow é o da branch padrão. Se houver revisão pendente, seguir [aprovação das migrations](ambientes-pr.md#aprovação-das-migrations).
-3. Conferir nos logs os IDs de Site e Sentry e validar o alias do Site. Não duplicar deployments enquanto o workflow estiver em andamento. Se o workflow ainda não estiver em `main`, relatar a pendência.
+3. A integração Git da Vercel permite somente `main`. O padrão `**` também cobre branches com barras. Um registro Git cancelado pode coexistir com o Preview bem-sucedido do Actions. Conferir o resultado de `preview` pelo SHA e pelos IDs de deployment.
+4. Conferir nos logs os IDs de Site e Sentry e validar o alias do Site. Não duplicar deployments enquanto o workflow estiver em andamento. Se o workflow ainda não estiver em `main`, relatar a pendência.
+
+Ao fechar a PR, verificar **Remover alias da PR** e a ausência do alias na Vercel. Um DNS curinga pode continuar resolvendo o domínio. A remoção não desfaz migrations nem exclui os deployments históricos.
 
 ## Produção direcionada
 
