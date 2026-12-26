@@ -28,17 +28,22 @@ def github(path, *args):
     return json.loads(command('gh', 'api', f'repos/{REPO}/{path}', *args))
 
 
-def current(run):
+def current(run, *, planning=False):
     # workflow_run.pull_requests pode estar vazio.
-    prs = github('pulls', '-X', 'GET', '-f', 'state=open', '-f', 'base=main',
+    state = 'all' if planning else 'open'
+    prs = github('pulls', '-X', 'GET', '-f', f'state={state}', '-f', 'base=main',
                  '-f', 'head=labafero:' + run['head_branch'])
     matches = [p for p in prs if p['head']['sha'] == run['head_sha']
                and p['head']['repo']['full_name'] == REPO and p['user']['id'] == 89232048]
+    if run['pull_requests']:
+        numbers = {p['number'] for p in run['pull_requests']}
+        matches = [p for p in matches if p['number'] in numbers]
+    if planning and matches and all(p['merged_at'] for p in matches):
+        return None
+    matches = [p for p in matches if p['state'] == 'open']
     require(len(matches) == 1, 'PR ausente, desatualizada ou de autor não autorizado')
     pr = matches[0]
     require(pr['base']['sha'] == os.environ['GITHUB_SHA'], 'main mudou. Revalidar a PR na CI.')
-    if run['pull_requests']:
-        require(any(p['number'] == pr['number'] for p in run['pull_requests']), 'PR divergente')
     return pr['number']
 
 
@@ -116,7 +121,11 @@ def main():
     mode = sys.argv[1]
     require(mode in ('plan', 'migrate'), 'Operação inválida')
     run = event['workflow_run']
-    number = current(run)
+    number = current(run, planning=mode == 'plan')
+    if number is None:
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+            print(f"PR já integrada antes do fim da CI de {run['head_sha']}. Planejamento dispensado. Nenhum SQL executado.", file=out)
+        return
     sha = run['head_sha']
     require(re.fullmatch('[a-f0-9]{40}', sha), 'SHA inválido')
     base = tree(os.environ['GITHUB_SHA'])

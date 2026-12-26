@@ -11,6 +11,10 @@ permissions:
 
 jobs:
   plan:
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
     if: >-
       github.repository == 'labafero/vpn' &&
       github.event.workflow_run.path == '.github/workflows/ci.yml' &&
@@ -27,6 +31,11 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Marcar verificação de migrations como pendente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 scripts/ci/migration_status.py pending
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,3 +65,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python3 scripts/ci/delivery.py migrate
+
+  report:
+    needs: [plan, migrate]
+    if: always() && needs.plan.result != 'skipped' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    permissions:
+      contents: read
+      statuses: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Informar o resultado das migrations no commit da PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PLAN: ${{ needs.plan.result }}
+          MIGRATIONS: ${{ needs.plan.outputs.migrations }}
+          MIGRATE: ${{ needs.migrate.result }}
+        run: python3 scripts/ci/migration_status.py report
