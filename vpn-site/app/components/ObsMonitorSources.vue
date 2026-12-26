@@ -75,12 +75,8 @@ onMounted(() => {
       >
         <ObsComposition
           :model="model"
-          channel="Canal de exemplo"
-          status="Ao vivo"
-          tone="live"
-          title="Patrulha noturna"
-          category="Grand Theft Auto V"
-          elapsed="01:24:38"
+          channel="canal_exemplo"
+          character-name="Helena Costa"
           clock="23:41:08 UTC"
           clip="Abordagem"
           :article="{ title: 'Prefeitura anuncia mudanças no trânsito', cidade: 'Neon' }"

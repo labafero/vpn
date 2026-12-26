@@ -608,6 +608,7 @@ export interface components {
             }[];
         };
         ObsOverlayFeed: {
+            characterName?: string | null;
             channel?: components["schemas"]["MonitoringChannel"];
             sessions?: components["schemas"]["ObsSessionPage"];
             clips?: components["schemas"]["ClipSubmissionList"];
