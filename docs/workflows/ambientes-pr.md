@@ -4,6 +4,12 @@ As PRs executam a CI e testam SQL em banco isolado. Site e Sentry só são publi
 
 Após a CI verde de uma PR interna para `main`, [Entrega da PR](../../.github/workflows/entrega.yml) usa o código da branch padrão. O job `plan` confere o SHA atual da PR e compara as migrations com `main`. Sem novas migrations, `migrate` é pulado. Com novas migrations, revisar o SQL antes do merge. A aprovação de banco e a autorização de merge são independentes.
 
+## Proteção de main
+
+A regra de `main` exige PR atualizada com a base e dois resultados do GitHub Actions no SHA da PR. O job `ci` consolida os testes. O status `vpn/migrations` começa pendente e só passa se o plano confirmar ausência de migrations novas ou se `migrate` terminar com sucesso após conferir o histórico remoto. Uma aprovação sozinha não libera o merge. Se a base mudar, atualizar a branch e aguardar a nova CI.
+
+O workflow `workflow_run` executa na revisão de `main`. Por isso, `plan` e `report` publicam o status explicitamente em `workflow_run.head_sha`. Apenas esses jobs recebem `statuses: write`. Somente `migrate` recebe a credencial do banco. Se o resultado faltar, verificar a execução de **Entrega da PR** correspondente ao SHA e corrigir a causa antes de repetir a execução.
+
 ## Aprovação das migrations
 
 Site e Sentry usam o banco de produção `VPN_RP`. A escrita afeta produção antes do merge. Fechar a PR ou reverter o código não desfaz o SQL.

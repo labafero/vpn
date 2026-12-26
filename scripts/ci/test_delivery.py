@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import delivery as d
 import dry_run
+import migration_status
 from pathlib import Path
 
 A = '20261214000300'
@@ -104,6 +105,26 @@ class DeliveryTest(unittest.TestCase):
         self.assertIn('--dry-run', calls[3])
         self.assertIn('--yes', calls[4])
         self.assertEqual(calls[5][:3], ('supabase', 'migration', 'list'))
+
+    def test_migration_status(self):
+        results = ['success', 'failure', 'cancelled', 'skipped', '']
+        for plan in results:
+            for flag in ['true', 'false', '']:
+                for migrate in results:
+                    state, _ = migration_status.result(plan, flag, migrate)
+                    allowed = (plan, flag, migrate) in {
+                        ('success', 'false', 'skipped'), ('success', 'true', 'success')
+                    }
+                    self.assertEqual(state, 'success' if allowed else 'failure')
+
+    @patch.dict(os.environ, HEAD_SHA='a' * 40, GITHUB_REPOSITORY=d.REPO, GITHUB_RUN_ID='42')
+    @patch('migration_status.subprocess.run')
+    def test_pending_targets_pr_head(self, run):
+        migration_status.main('pending')
+        args = run.call_args.args[0]
+        self.assertIn(f'repos/{d.REPO}/statuses/' + 'a' * 40, args)
+        self.assertIn('context=vpn/migrations', args)
+        self.assertIn('state=pending', args)
 
     def test_only_main_deploys(self):
         root = Path(__file__).resolve().parents[2]
