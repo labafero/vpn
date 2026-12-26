@@ -34,7 +34,7 @@ export default defineEventHandler((event) =>
         typeof sessions === 'string'
           ? { sessions: await listSessions(sessions) }
           : { clips: await listClips(typeof clips === 'string' ? clips : undefined) }
-      await requireObsKey(key)
+      await requireObsKey(key, channelId)
       return page satisfies components['schemas']['ObsOverlayFeed']
     }
 
@@ -45,7 +45,7 @@ export default defineEventHandler((event) =>
       intake.getConsent(ownerId, channelId),
       getClipTriggerPhrases().list(ownerId, channelId)
     ])
-    await requireObsKey(key)
+    await requireObsKey(key, channelId)
     const channel = channels.find((channel) => channel.id === channelId)
     if (channel?.connectionStatus !== 'connected') throw new FoundationError(401)
     return {

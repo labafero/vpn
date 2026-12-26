@@ -1,21 +1,17 @@
 <script setup lang="ts">
 import type { components, ClipSubmissionList } from '@vpn/contracts'
 import type { Database } from '@vpn/database'
-import { isObsLayout, obsLayouts } from '~/utils/obs-layouts'
+import { type ObsLayout, obsLayouts } from '~/utils/obs-layouts'
 import { fetchOpenverseGifs, type OpenverseGif } from '~/utils/openverse-gifs'
 
-definePageMeta({
-  layout: false,
-  validate: (route) => isObsLayout(route.params.estilo)
-})
-const route = useRoute()
+const props = defineProps<{ model: ObsLayout; dataMode: boolean }>()
+const model = computed(() => props.model)
 const supabase = useSupabaseClient<Database>()
 const articles = shallowRef<
   Pick<Database['public']['Tables']['posts']['Row'], 'id' | 'title' | 'cidade'>[]
 >([])
 const articleIndex = ref(0)
 const article = computed(() => articles.value[articleIndex.value])
-const model = computed(() => (isObsLayout(route.params.estilo) ? route.params.estilo : 'handcam'))
 useHead({
   title: () => `${obsLayouts[model.value].label} · VPN Sentry`,
   meta: [
@@ -69,7 +65,6 @@ const detection = computed(() => {
   if (!item) return undefined
   return { text: item.phrase, source: sourceLabels[item.source], time: formatTime(item.startMs) }
 })
-const dataMode = computed(() => route.query.dados === '1')
 const gif = shallowRef<OpenverseGif>()
 const gifPool = shallowRef<OpenverseGif[]>([])
 const failedGifs = new Set<string>()
@@ -142,7 +137,10 @@ async function update() {
     const result = await $fetch<Feed>('/api/overlays/feed', {
       headers: { 'x-vpn-overlay-key': key.value }
     })
-    if (active) feed.value = result
+    if (active) {
+      if (feed.value?.channel.id !== result.channel.id) records.value = {}
+      feed.value = result
+    }
   } catch (error) {
     feed.value = undefined
     records.value = {}
@@ -158,13 +156,14 @@ async function loadMore(section: 'sessions' | 'clips') {
   const cursor = (records.value[section] || feed.value?.[section])?.nextCursor
   if (!cursor || paging.value) return
   pageError.value = false
+  const channelId = feed.value?.channel.id
   paging.value = true
   try {
     const result = await $fetch<OverlayFeed>('/api/overlays/feed', {
       headers: { 'x-vpn-overlay-key': key.value },
       query: { [section]: cursor }
     })
-    if (!feed.value) return
+    if (!feed.value || channelId !== feed.value.channel.id) return
     const sessions = records.value.sessions || feed.value.sessions
     const clips = records.value.clips || feed.value.clips
     if (result.sessions)

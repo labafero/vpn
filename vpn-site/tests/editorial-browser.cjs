@@ -294,7 +294,13 @@ async function main() {
   overlay.setDefaultTimeout(15000)
   overlay.setDefaultNavigationTimeout(20000)
   await overlay.setViewportSize({ width: 1920, height: 1080 })
-  await overlay.goto(`http://127.0.0.1:3010/overlay?broadcaster=${editor.id}`, {
+  let overlaySource = 'jornal'
+  await overlay.route('**/api/overlays/source', (route) =>
+    route.fulfill({
+      json: { broadcasterId: editor.id, display: { source: overlaySource, showData: false } }
+    })
+  )
+  await overlay.goto(`http://127.0.0.1:3010/overlays/fonte#${'a'.repeat(43)}`, {
     waitUntil: 'domcontentloaded'
   })
   await overlay.waitForFunction(
@@ -304,7 +310,20 @@ async function main() {
   await overlay.screenshot({ path: '.superpowers/runtime/overlay-1920.png' })
   await overlay.setViewportSize({ width: 1280, height: 720 })
   await overlay.screenshot({ path: '.superpowers/runtime/overlay-1280.png' })
-  console.log('PASS public overlay with city at both viewport sizes')
+  const sourceUrl = overlay.url()
+  overlaySource = 'idle'
+  await overlay.waitForFunction(() => document.title.includes('Overlay Monitoramento'))
+  await overlay.getByLabel('Valores recentes de mercado').waitFor()
+  const transparent = await overlay.evaluate(() =>
+    document
+      .elementsFromPoint(innerWidth / 2, 10)
+      .every((element) => getComputedStyle(element).backgroundColor === 'rgba(0, 0, 0, 0)')
+  )
+  if (!transparent || overlay.url() !== sourceUrl)
+    throw new Error('Monitoramento must preserve the game area and source URL')
+  overlaySource = 'jornal'
+  await overlay.waitForFunction(() => document.title.includes('Overlay Jornal'))
+  console.log('PASS overlay switching, transparent game area and city at both viewport sizes')
   await request(`/rest/v1/broadcast_config?user_id=eq.${editor.id}`, 'PATCH', { cidade: null })
   await overlay.reload({ waitUntil: 'domcontentloaded' })
   await overlay

@@ -47,7 +47,7 @@ onMounted(load)
       <p class="text-sm uppercase tracking-[0.3em] text-primary">VPN Monitor</p>
       <h1 class="text-3xl font-semibold wrap-anywhere sm:text-4xl">Monitoramento privado</h1>
       <UButton
-        to="/monitor/overlays"
+        to="/overlays"
         icon="i-lucide-panels-top-left"
         variant="soft"
       >

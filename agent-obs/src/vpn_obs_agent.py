@@ -33,21 +33,6 @@ SAMPLE_RATE = 16000
 MAX_FRAMES = 48000
 MAX_PENDING_AUDIO_SECONDS = 300.0
 MAX_PENDING_AUDIO_BLOCKS = 32768
-MONITOR_OVERLAYS = (
-    ("Monitor · Handcam", "handcam"),
-    ("Monitor · Handcam GIF", "handcam-gif"),
-    ("Monitor · Cinema", "cinema"),
-    ("Monitor · Tarja inferior", "tarja-inferior"),
-)
-NEWS_OVERLAYS = (
-    ("News · Jornal", "overlay"),
-    ("News · Spectrum", "overlay/spectrum"),
-    ("News · Sinal da transmissão", "overlay/stream-signal"),
-    ("News · Sinal Deck", "overlay/stream-signal-deck"),
-    ("News · Sinal Deck aleatório", "overlay/stream-signal-deck-random"),
-    ("News · Idle", "overlay/idle"),
-    ("News · Sem sinal", "overlay/no-signal"),
-)
 
 
 def _user_id(access_token: str) -> str:
@@ -63,52 +48,56 @@ def _user_id(access_token: str) -> str:
 
 
 def _load_overlay_presets(session):
-    endpoint = f"{session['sentryApiUrl']}/overlays/{session['channelId']}"
+    endpoint = f"{session['sentryApiUrl']}/overlays/access"
     try:
         with open_vpn_request(endpoint, session, on_refresh=save_session) as response:
             access = json.loads(response.read())
-        if isinstance(access, dict) and not access.get("key") and not access.get("legacy"):
-            with open_vpn_request(endpoint, session, on_refresh=save_session, method="POST") as response:
-                access = json.loads(response.read())
     except Exception:
-        emit_event("warning", message="Não foi possível preparar os overlays do Monitor.")
-        access = {}
+        emit_event("warning", message="Não foi possível consultar o token de overlays.")
+        return []
 
     key = access.get("key") if isinstance(access, dict) else None
-    presets = []
-    if isinstance(key, str):
-        presets.extend(
-            {
-                "name": name,
-                "url": f"{MONITOR_URL}/monitor/overlays/{layout}#{key}",
-                "width": 1920,
-                "height": 1080,
-            }
-            for name, layout in MONITOR_OVERLAYS
-        )
+    if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", key) or access.get("channelId") != session["channelId"]:
+        emit_event("warning", message="Crie o token em Overlays e selecione este canal na aba Monitor.")
+        return []
+    return [{"name": "Fonte VPN", "url": f"{MONITOR_URL}/overlays/fonte#{key}", "width": 1920, "height": 1080}]
 
-    user_id = session["userId"]
-    presets.extend(
-        {
-            "name": name,
-            "url": f"{MONITOR_URL}/{path}?broadcaster={user_id}",
-            "width": 1920,
-            "height": 1080,
-        }
-        for name, path in NEWS_OVERLAYS
-        if path not in ("overlay/idle", "overlay/no-signal")
-    )
-    presets.extend(
-        {
-            "name": name,
-            "url": f"{MONITOR_URL}/{path}",
-            "width": 1920,
-            "height": 1080,
-        }
-        for name, path in NEWS_OVERLAYS
-        if path in ("overlay/idle", "overlay/no-signal")
-    )
-    return presets
+
+def scene_bridge(session, source, output):
+    """Only the paired agent can report the local list or receive a scene UUID."""
+    if not session or not session.get("agentToken"):
+        return 2
+    endpoint = f"{session['sentryApiUrl']}/overlays/sync"
+    instance = None
+
+    def exchange(report):
+        with open_vpn_request(
+            endpoint, session, on_refresh=save_session, method="POST",
+            data=json.dumps(report).encode("utf-8"), timeout=3,
+        ) as response:
+            return json.loads(response.read())
+
+    try:
+        for line in source:
+            try:
+                report = json.loads(line)
+                instance = report["instanceId"]
+                target = exchange(report).get("targetId")
+                if target not in {item["id"] for item in report["scenes"]}:
+                    target = None
+                result = {"targetId": target, "instanceId": instance}
+            except SessionExpiredError:
+                return 2
+            except (OSError, ValueError, KeyError, TypeError):
+                result = {"error": True}
+            print(json.dumps(result), file=output, flush=True)
+    finally:
+        if instance:
+            try:
+                exchange({"instanceId": instance, "activeId": None, "scenes": []})
+            except Exception:
+                pass
+    return 0
 
 
 def _session_from_disk():
@@ -477,7 +466,10 @@ def main() -> int:
     parser.add_argument("--phrase-text")
     parser.add_argument("--phrase-enabled", choices=("true", "false"))
     parser.add_argument("--revoke-session", action="store_true")
+    parser.add_argument("--scene-bridge", action="store_true")
     args = parser.parse_args()
+    if args.scene_bridge:
+        return scene_bridge(_session_from_disk(), sys.stdin, sys.stdout)
     if args.revoke_session:
         session = _session_from_disk()
         if not session or not session.get("agentToken"):
