@@ -7,15 +7,20 @@ de confiar em observações antigas deste arquivo.
 
 ## Local
 
-- Repositório: `/home/anils/labafero/vpn`, WSL2, Node 24 via NVM e pnpm 11.1.3.
-  O shell inicia com Node 24.12.0 e `nvm use` seleciona 24.24.0. A CI usa Node 22.
-- Vercel CLI 68.10.0, Supabase CLI 2.119.0 e GitHub CLI 2.106.1 disponíveis.
-- Os dois aplicativos têm `.env.example`. Os arquivos `.env` locais ainda não
-  estão configurados.
+- Repositório: `/home/ank/labafero/vpn`, WSL2, Node 24.24.0 via NVM e pnpm 11.1.3.
+  A CI usa Node 22.
+- Vercel CLI 68.10.0, Supabase CLI 2.119.0 e GitHub CLI 2.108.0 disponíveis.
+- Os dois aplicativos têm `.env.example`. Os arquivos `.env` locais usam a URL
+  e a chave pública do Supabase hospedado. Site usa a porta 3000 e Sentry,
+  a 3003. Os segredos do servidor ainda não estão configurados.
+
+## Transição para previews por PR
+
+O [fluxo por PR](../workflows/ambientes-pr.md) compartilha `VPN_RP` (Free). Os environments GitHub `supabase-production` e `pr-preview` aceitam somente `main`. Apenas o primeiro exige aprovação. Revalidar os secrets por nome e conferir se os workflows já chegaram à branch padrão. As sobrescritas legadas de `next-release` usam o Sentry de produção e não devem orientar os previews das PRs.
 
 ## Vercel
 
-Equipe `anilson-lopes-projects`; os projetos estão vinculados ao repositório
+Equipe `anilson-lopes-projects` (Quila projects); os projetos estão vinculados ao repositório
 `labafero/vpn` com raiz correspondente ao aplicativo.
 
 | Aplicativo | Projeto       | Domínio                    |
@@ -28,12 +33,7 @@ permanece ativa. A interface do Monitor exige autenticação. Deployments de
 produção são direcionados por app; publicar um deles não autoriza publicar os
 demais.
 
-Deployments Git automáticos estão habilitados somente para `main` nos dois
-projetos Vercel; o `ignoreCommand` cancela builds de preview e deixa a produção
-ser construída normalmente. Um evento de PR pode aparecer como deployment
-cancelado, sem URL de preview pronta. A produção de cada projeto acompanha
-`main`, e merges nessa branch publicam automaticamente. Publicações manuais
-direcionadas continuam disponíveis pela CLI.
+A configuração Git de Site e Sentry permite somente `main`. O GitHub Actions coordena os builds remotos de Preview. Conferir o deployment e o SHA conforme [publicação](../workflows/publicacao.md).
 
 Variáveis privadas ficam somente no projeto Sentry:
 

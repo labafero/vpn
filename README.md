@@ -11,14 +11,9 @@ Monorepo do ecossistema VPN Roleplay.
 
 ## Desenvolvimento
 
-```bash
-pnpm install
-pnpm dev:site
-pnpm dev:sentry
-pnpm lint
-pnpm typecheck
-pnpm build
-```
+Usar PR e CI para validar o código, construir os apps afetados e testar o banco isolado. Consultar os resultados do SHA atual e executar localmente apenas as validações necessárias. O fluxo habitual dispensa servidores locais, Docker e build local.
+
+Para validar a interface, conferir o deployment hospedado correspondente à versão em análise. O [fluxo de publicação](docs/workflows/publicacao.md) prevê [preview por PR após a CI](docs/workflows/ambientes-pr.md) e produção em `main`.
 
 As migrações e a configuração do Supabase permanecem em `supabase/` na raiz.
 
@@ -33,10 +28,6 @@ Consulte [fundação](docs/architecture/foundation.md) para acesso, consentiment
 
 ## Validar a versão integrada
 
-As PRs 60 a 70 são encadeadas. A branch next-release reúne as etapas. O deploy de preview usa somente Site e Sentry. A branch não promove nada para produção.
+Na PR, conferir **Entrega da PR**, o SHA e o domínio de Preview. O [guia de ambientes](docs/workflows/ambientes-pr.md) descreve a aprovação das migrations e a validação do Site com o Sentry.
 
-1. Em banco separado aplique as migrations, configure as credenciais públicas do Site e o banco privado do Sentry. Siga [acesso editorial](docs/operations/editorial-access.md) para o proprietário.
-2. Cadastre a origem do Site no Auth e no Sentry, com retorno Twitch em /api/sentry/provider-connections/twitch/callback. Configure o proxy privado do Site com NUXT_SENTRY_URL terminado em /api/v1. Não compartilhe segredos de automação com o cliente.
-3. Valide /monitor/agente/conectar a partir do plugin, teste o microfone e abra uma fonte /monitor/overlays em uma cena sem dashboard. Veja [agente OBS](agent-obs/README.md).
-4. Aprove um clipe, autorize uma cidade, crie uma pauta em /news/pautas e vincule a fonte. Teste a retirada do acesso. Revise e publique o texto como editor. Confira o artigo em janela anônima.
-5. Mantenha os projetos hospedados anteriores até a validação. A remoção dos workspaces nesta branch não apaga os projetos remotos.
+O Supabase é compartilhado com produção. Priorizar testes de leitura e verificar a autorização antes de modificar dados, conectar integrações ou publicar conteúdo. Para o plugin nativo, consultar o [agente OBS](agent-obs/README.md).

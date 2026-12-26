@@ -45,6 +45,8 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Test delivery safeguards
+        run: python3 -B scripts/ci/test_delivery.py
       - name: Test CI selection
         run: node --test scripts/ci/*.test.mjs
       - name: Lint

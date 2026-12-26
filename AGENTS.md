@@ -2,6 +2,10 @@
 
 Este arquivo fornece orientações ao trabalhar neste repositório.
 
+## Execução e validação
+
+Priorizar a CI do SHA em análise e a validação hospedada. Limitar a execução local aos checks necessários. Só iniciar apps, executar builds locais ou subir Docker/Supabase local a pedido explícito. Os comandos abaixo são uma referência.
+
 ## Comandos
 
 ```bash
@@ -17,9 +21,9 @@ pnpm typecheck     # typecheck de todos os workspaces
 
 Pipeline de CI: `lint → format:check → typecheck → contracts:check → test:foundation → build`, além do job de banco isolado.
 
-Para apps web publicados na Vercel, o fluxo padrão é PR + CI; o merge em `main` dispara os deployments de produção. Builds locais completos não são o caminho padrão de entrega. A CI constrói os apps afetados; deployments Vercel de PR são ignorados conforme [publicação](docs/workflows/publicacao.md).
+Para apps web, usar PR + CI. Após CI verde, o workflow de [entrega da PR](docs/workflows/ambientes-pr.md) publica o Preview do SHA validado. O merge em `main` dispara produção na Vercel.
 
-Mudanças de schema são entregues separadamente no Supabase hospedado. O job de banco da CI usa uma stack isolada para testes e não aplica migrations remotas; conferir [entrega](docs/workflows/entrega.md). Deploy Vercel e migration Supabase são operações independentes.
+Site e Sentry compartilham `VPN_RP` entre Preview e Production. A CI testa SQL isoladamente. Apenas o job `migrate` de `entrega.yml` exige aprovação humana em `supabase-production` antes do Preview. Não contornar esse controle via CLI. Merge não autoriza migrations.
 
 ## Estado atual do produto
 
@@ -88,7 +92,7 @@ Duas superfícies distintas:
 
 ### Convenções
 
-- **ESLint** analisa o código; **Prettier** formata fontes e configurações com a configuração da raiz (`.prettierrc.json`): dois espaços, aspas simples, sem ponto e vírgula ou vírgulas pendentes. Rodar `pnpm format` antes de entregar. `eslint-config-prettier` evita regras conflitantes nos quatro projetos Nuxt. Arquivos gerados ficam excluídos em `.prettierignore`; não formatá-los manualmente.
+- **ESLint** analisa o código; **Prettier** formata fontes e configurações com a configuração da raiz (`.prettierrc.json`): dois espaços, aspas simples, sem ponto e vírgula ou vírgulas pendentes. Validar a formatação dos arquivos alterados e aplicar Prettier apenas onde necessário. `eslint-config-prettier` evita regras conflitantes nos quatro projetos Nuxt. Arquivos gerados ficam excluídos em `.prettierignore`; não formatá-los manualmente.
 - **Tailwind v4**: `@import "tailwindcss"` antes de `@import "@nuxt/ui"` no CSS. Variáveis de tema em `@theme static`. Classes de cor usadas em `corClasses` devem existir estaticamente (sem interpolação dinâmica de classes).
 - **Idioma**: strings de UI em português (pt-BR).
 - `packages/database/src/database.types.ts` é gerado automaticamente pelo Supabase — não editar manualmente.

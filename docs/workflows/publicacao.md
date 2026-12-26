@@ -1,5 +1,7 @@
 # Publicar, acompanhar e validar uma entrega VPN
 
+Consultar [Production e Preview](ambientes-pr.md) para o fluxo por PR. O Supabase é compartilhado. Validar por leitura e preservar a autorização específica para escritas.
+
 Procedimento da skill [vpn-release](../../.agents/skills/vpn-release/SKILL.md). Usar [entrega](entrega.md) para autorizações e continuidade, e [ambientes](../operations/environments.md) para descobrir os destinos. Preparação de máquina fica em [preparar ambiente](preparar-ambiente.md).
 
 ## Definir a operação em andamento
@@ -8,26 +10,18 @@ Recuperar aplicativo/projeto, equipe, branch, SHA completo, PR, ambiente, domín
 
 | Pedido                                   | Caminho                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------- |
-| Preview de uma PR                        | Build ignorado nos quatro projetos VPN; deployment fica cancelado   |
-| Merge/push em `main`                     | Deploy de produção automático pelo Git nos quatro projetos          |
-| Publicação manual de um aplicativo      | Publicação direcionada por CLI                                      |
-| Acompanhar/status/abrir deploy existente | Consultar o deployment; não criar outro                             |
+| PR interna com CI verde                  | Acompanhar Entrega da PR e o alias por número                      |
+| Merge/push em `main`                     | Deploy automático de produção                                      |
+| Publicação manual de um aplicativo       | Publicação direcionada por CLI                                     |
+| Acompanhar/status/abrir deploy existente | Consultar o deployment existente                                   |
 
-Os quatro arquivos `vercel.json` permitem deployments Git para `main` e bloqueiam as outras branches. A Vercel usa padrões minimatch e, se uma branch corresponder a mais de uma regra, qualquer regra `true` habilita o deployment; por isso, `main` é a única exceção ao bloqueio `*`. A branch de produção configurada em cada projeto deve permanecer `main`. O `ignoreCommand` mantém builds apenas para `VERCEL_ENV=production`; o evento de PR ainda pode gerar um registro de deployment, mas o build é ignorado e fica `CANCELED`, sem preview pronto. Assim, merges em `main` publicam automaticamente. A CLI continua disponível para uma publicação manual direcionada quando essa operação for solicitada. Para voltar a gerar previews, alterar conscientemente as regras de branches e o `ignoreCommand` antes de abrir/atualizar a PR. Consulte a [documentação oficial de configuração Git](https://vercel.com/docs/project-configuration/git-configuration) e do [`ignoreCommand`](https://vercel.com/docs/project-configuration/vercel-json#ignorecommand) da Vercel.
+Os arquivos de [Site](../../vpn-site/vercel.json) e [Sentry](../../vpn-sentry/vercel.json) restringem a [integração Git](https://vercel.com/docs/project-configuration/git-configuration) a `main`. O workflow coordena o Preview via [Vercel CLI](https://vercel.com/docs/cli/deploy) após a CI e a etapa condicional de migrations.
 
 ## Preview associado à PR
 
-O fluxo de preview está desativado por padrão. Se o usuário pedir um preview,
-habilite conscientemente as regras de branches e remova o `ignoreCommand` de
-produção exclusiva antes de seguir os passos abaixo.
-
-1. Conferir a PR, branch e head SHA, por exemplo `gh pr view <numero> --json headRefName,headRefOid,url`. Se ainda não existir PR, preparar diff/descrição e criá-la dentro do escopo da tarefa; não incluir arquivos privados ou mudanças alheias.
-2. Commit/push da branch dentro da autorização existente. `main` é produção nos projetos atuais e publica automaticamente; não fazer push em `main` para criar preview. Uma autorização ausente deve ser solicitada com o commit/destino já preparados.
-3. Consultar a versão instalada: `vercel list --help`. Listar no projeto/equipe, filtrando `--meta githubCommitRef=<branch> --json`, e conferir o SHA completo em `meta.githubCommitSha`. Não escolher simplesmente a primeira entrada ou o deployment global mais recente.
-4. Recuperar o ID com `vercel inspect <url> --scope <equipe>` e registrar a relação PR → projeto → branch → SHA → ID/URL. Alias de branch pode mudar de commit; usar URL/ID específico como evidência.
-5. Conferir target Preview. Se uma operação que deveria ser preview criar produção inesperada, cancelar esse deployment e verificar o estado antes de qualquer domínio; não promover nem associar aliases para contornar o problema.
-
-Acompanhar CI da PR (`gh pr checks <numero>`) separadamente do build Vercel. Não criar outro deployment porque a CI está pendente ou o build está na fila.
+1. Conferir número e head SHA via `gh pr view <numero> --json headRefName,headRefOid,url`. Conferir a CI com `gh pr checks <numero>`.
+2. Localizar a execução de `entrega.yml` e verificar o número e o SHA da PR no resumo de `plan`. O SHA do próprio workflow é o da branch padrão. Se houver revisão pendente, seguir [aprovação das migrations](ambientes-pr.md#aprovação-das-migrations).
+3. Conferir nos logs os IDs de Site e Sentry e validar o alias do Site. Não duplicar deployments enquanto o workflow estiver em andamento. Se o workflow ainda não estiver em `main`, relatar a pendência.
 
 ## Produção direcionada
 
