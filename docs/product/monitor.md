@@ -135,7 +135,7 @@ timestamp.
 
 ## Overlays para OBS
 
-Em Monitor → OBS, quatro cenas animadas em loop cobrem início, pausa, encerramento e fora do ar. A cena acompanha as dimensões da Fonte de Navegador, incluindo 1920 × 1080 e 2560 × 1080. Os links públicos em `/monitor/cenas/[cena]` exibem apenas a arte, sem dados do canal ou credenciais.
+Em `/overlays`, na aba Cenas,, quatro cenas animadas em loop cobrem início, pausa, encerramento e fora do ar. A cena acompanha as dimensões da Fonte de Navegador, incluindo 1920 × 1080 e 2560 × 1080. Os links públicos em `/monitor/cenas/[cena]` exibem apenas a arte, sem dados do canal ou credenciais.
 
 O dono do canal pode gerar quatro fontes de navegador inspiradas no Overlay Deck,
 com prévias e fontes de navegador de 1920 × 1080 para uma captura de

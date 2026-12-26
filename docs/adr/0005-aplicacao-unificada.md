@@ -8,19 +8,20 @@ O Site serve o portal por SSR e mantém a sessão ao trocar de painel pelo rotea
 
 Cada prefixo inclui seus descendentes e parâmetros dinâmicos.
 
-| Origem | Destino no Site | Acesso |
-| --- | --- | --- |
-| Site / institucional | substituído pelo índice do News em / | público, somente publicações |
-| News /[cidade] | /cidades/[cidade] | público |
-| News /redacao incluindo base, cidades, valores, transmissão e edição | /news com os mesmos sufixos | equipe conforme atribuição |
-| News /overlay | /overlay | cena OBS sem painel |
-| Monitor /, /clips, /conexao, /sessoes, /convites/aceitar, /agente/conectar | prefixar /monitor | sessão e autorização do recurso, preservar convite no login |
-| Monitor /overlays | /monitor/overlays | configuração privada |
-| Monitor /overlays/[estilo] | /monitor/overlays/[estilo] | fonte OBS com credencial limitada |
-| Login e callback duplicados | /entrar e /auth/callback do Site | destino local validado |
-| Site cadastro, termos, privacidade e /api/auth/return-target | manter caminhos | público |
-| Monitor /api/agent/config, /api/overlays/feed e /api/sentry/** | manter caminhos no servidor do Site | validar token e escopo no servidor |
-| Sentry /, /api/v1/** inclusive callback Twitch, /api/internal/** e /api/eventsub/twitch | manter no Sentry | preservar contratos, assinaturas e segredos |
+| Origem                                                                                  | Destino no Site                      | Acesso                                                      |
+| --------------------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------- |
+| Site / institucional                                                                    | substituído pelo índice do News em / | público, somente publicações                                |
+| News /[cidade]                                                                          | /cidades/[cidade]                    | público                                                     |
+| News /redacao incluindo base, cidades, valores e edição                                 | /news com os mesmos sufixos          | equipe conforme atribuição                                  |
+| News /overlay                                                                           | /overlay                             | cena OBS sem painel                                         |
+| Monitor /, /clips, /conexao, /sessoes, /convites/aceitar, /agente/conectar              | prefixar /monitor                    | sessão e autorização do recurso, preservar convite no login |
+| News /redacao/transmissao                                                               | /transmissao                         | título e cidade, acesso editorial                           |
+| Monitor /overlays                                                                       | /overlays                            | configuração privada                                        |
+| Monitor /overlays/[estilo]                                                              | /monitor/overlays/[estilo]           | fonte OBS com credencial limitada                           |
+| Login e callback duplicados                                                             | /entrar e /auth/callback do Site     | destino local validado                                      |
+| Site cadastro, termos, privacidade e /api/auth/return-target                            | manter caminhos                      | público                                                     |
+| Monitor /api/agent/config, /api/overlays/feed e /api/sentry/\*\*                        | manter caminhos no servidor do Site  | validar token e escopo no servidor                          |
+| Sentry /, /api/v1/** inclusive callback Twitch, /api/internal/** e /api/eventsub/twitch | manter no Sentry                     | preservar contratos, assinaturas e segredos                 |
 
 ## Novos limites
 

@@ -54,6 +54,8 @@ export default defineNuxtConfig({
   routeRules: {
     '/auth/callback': { ssr: false },
     '/news': { ssr: false },
+    '/overlays': { ssr: false },
+    '/transmissao': { ssr: false },
     '/monitor': { ssr: false },
     '/admin': { ssr: false },
     '/overlay': { ssr: false },
