@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { obsScenes, type ObsScene } from '~/utils/obs-scenes'
 import type { components, MonitoringChannel } from '@vpn/contracts'
 import { isObsLayout, obsLayouts, type ObsLayout } from '~/utils/obs-layouts'
 import { fetchOpenverseGifs, type OpenverseGif } from '~/utils/openverse-gifs'
@@ -125,6 +126,20 @@ async function copy(model: ObsLayout) {
     feedback.value = 'Selecione e copie o endereço no campo abaixo.'
   }
 }
+
+const sceneFeedback = ref<Record<string, string>>({})
+function sceneUrl(scene: ObsScene) {
+  return `${origin.value}/monitor/cenas/${scene.slug}`
+}
+async function copyScene(scene: ObsScene) {
+  sceneFeedback.value = {}
+  try {
+    await navigator.clipboard.writeText(sceneUrl(scene))
+    sceneFeedback.value[scene.slug] = `Link de “${scene.label}” copiado.`
+  } catch {
+    sceneFeedback.value[scene.slug] = `Copie o link manualmente: ${sceneUrl(scene)}`
+  }
+}
 </script>
 
 <template>
@@ -138,10 +153,63 @@ async function copy(model: ObsLayout) {
         Monitor
       </UButton>
       <h1 class="text-3xl font-semibold">Overlays para OBS</h1>
-      <p class="text-muted">
-        Use uma Fonte de Navegador de 1920 × 1080 sobre a captura de 2560 × 1080.
-      </p>
     </header>
+    <section
+      class="space-y-3"
+      aria-labelledby="scenes"
+    >
+      <h2
+        id="scenes"
+        class="text-xl font-semibold"
+      >
+        Cenas animadas
+      </h2>
+      <p class="text-muted">
+        Copie o link para uma Fonte de Navegador de 2560 × 1080 no OBS. As cenas se repetem
+        automaticamente e funcionam sem conectar a Twitch.
+      </p>
+      <div class="grid gap-5 md:grid-cols-2">
+        <article
+          v-for="scene in obsScenes"
+          :key="scene.slug"
+          class="space-y-2"
+        >
+          <a
+            class="block"
+            :href="sceneUrl(scene)"
+            target="_blank"
+            rel="noopener"
+            :aria-label="`Abrir cena em nova aba: ${scene.label}`"
+          >
+            <ObsSceneArt
+              :scene="scene"
+              class="preview rounded-lg"
+            />
+          </a>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-medium">{{ scene.label }}</h3>
+            <UButton
+              icon="i-lucide-copy"
+              variant="outline"
+              :disabled="!origin"
+              @click="copyScene(scene)"
+            >
+              Copiar link
+            </UButton>
+          </div>
+          <p
+            role="status"
+            class="break-all text-sm"
+          >
+            {{ sceneFeedback[scene.slug] }}
+          </p>
+        </article>
+      </div>
+    </section>
+    <h2 class="text-xl font-semibold">Overlays do canal</h2>
+    <p class="text-muted">
+      Use uma Fonte de Navegador de 1920 × 1080 sobre a captura de 2560 × 1080.
+    </p>
     <div class="flex flex-wrap items-end gap-3">
       <p
         v-if="status === 'pending'"

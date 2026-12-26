@@ -41,7 +41,7 @@ transcrever áudio é suporte técnico, não o objetivo do produto.
   suas versões e timestamps aproximados; áudio e transcrição integral ficam
   locais. Detecções recentes podem criar clips de até 60 segundos pela API de
   live da Twitch com `clips:edit`. Detecções mais antigas usam `Create Clip From
-  VOD`, com o ID real do vídeo resolvido pelo `stream_id` da transmissão ativa;
+VOD`, com o ID real do vídeo resolvido pelo `stream_id` da transmissão ativa;
   esse caminho exige `channel:manage:clips` e gravação do VOD. O recorte mantém
   até 10 segundos antes da primeira detecção e 5 segundos depois da última,
   dentro do limite de 60 segundos. O Sentry usa o horário da transmissão e o
@@ -134,6 +134,8 @@ configura frases-gatilho e inspeciona clips e evidências com origem, versão e
 timestamp.
 
 ## Overlays para OBS
+
+Em Monitor → OBS, quatro cenas animadas em loop cobrem início, pausa, encerramento e fora do ar. A Fonte de Navegador usa 2560 × 1080. Os links públicos em `/monitor/cenas/[cena]` exibem apenas a arte, sem dados do canal ou credenciais.
 
 O dono do canal pode gerar quatro fontes de navegador inspiradas no Overlay Deck,
 com prévias e fontes de navegador de 1920 × 1080 para uma captura de
