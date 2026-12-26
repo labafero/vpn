@@ -203,7 +203,7 @@ const { headlineOnly = false } = defineProps<{
   headlineOnly?: boolean
 }>()
 
-const route = useRoute()
+const sourceId = useOverlayBroadcaster()
 const supabase = useSupabaseClient()
 const { broadcastTitle, cidadeSlug, initialized } = useOverlayState()
 
@@ -227,7 +227,7 @@ const activeHeadline = computed(() => {
 })
 
 const nodeId = computed(() => {
-  const broadcaster = route.query.broadcaster
+  const broadcaster = sourceId.value
   if (typeof broadcaster !== 'string' || !broadcaster) return 'VPN-REMOTE'
   return broadcaster.slice(0, 8).toUpperCase()
 })

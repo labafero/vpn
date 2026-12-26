@@ -248,7 +248,8 @@ async function main() {
       '/news/valores/novo',
       '/news/novo',
       `/news/${post.id}/editar`,
-      '/news/transmissao',
+      '/transmissao',
+      '/overlays',
       '/news/cidades',
       '/news/cidades/novo',
       '/news/cidades/neon'

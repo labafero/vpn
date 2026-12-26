@@ -108,13 +108,11 @@ evidências.
 
 ### Fontes OBS do Monitor e captura local
 
-A emissão autenticada da chave OBS pelo dono permite leitura do feed do canal
-enquanto o vínculo Twitch usado na emissão estiver ativo. O Sentry guarda o
-hash e uma cópia cifrada da chave por canal em `private.obs_overlay_keys`.
-Somente o dono autenticado pode recuperar a chave. Ela permanece válida até
-substituição, revogação, exclusão ou reconexão do canal. O feed revalida a chave
-no Sentry, usa projeções de leitura já existentes e retorna dados sem cache.
+O dono autenticado no Supabase Auth emite e revoga o token de leitura das fontes em `/overlays`. O Sentry guarda o hash e uma cópia cifrada por conta em `private.account_overlay_tokens`. O agente pareado recupera o token apenas para o canal selecionado e conectado. O token não cria sessão. Ele chega ao OBS no fragmento e ao Sentry pelo cabeçalho `x-vpn-overlay-key`. A substituição ou revogação afeta todas as fontes. News exige participação editorial e as cenas funcionam sem Twitch. A fonte consulta a seleção a cada 1,5 segundo e interrompe a exibição quando o servidor recusa o token. A leitura do feed exige o canal escolhido pelo dono e o mesmo vínculo Twitch ativo. O Sentry verifica a seleção antes e depois da consulta e impede cache. As chaves antigas por canal permanecem isoladas para a versão anterior em produção e não autorizam as novas fontes.
 Credenciais de provedores e operações de escrita permanecem fora desse acesso.
+
+Com autorização explícita no dock, o agente pareado sincroniza nomes e IDs das cenas da coleção aberta, cena ativa e instância em `private.obs_scene_controls`. Somente o dono autenticado pode solicitar uma cena anunciada nessa instância. A solicitação expira em quatro segundos e o painel deixa de mostrar a lista após seis segundos sem atualização. Desativar o controle remove o estado pelo agente. Se ele encerrar abruptamente, o último registro permanece até nova sincronização ou exclusão da credencial. O token de leitura da fonte não permite consultar nem controlar cenas locais.
+
 O plugin OBS nativo em C++ controla a interface, as cenas e as fontes de áudio.
 Um worker local auxiliar recebe somente o áudio dessas fontes e mantém o
 pareamento, a sessão protegida por DPAPI, o Whisper local e as chamadas ao

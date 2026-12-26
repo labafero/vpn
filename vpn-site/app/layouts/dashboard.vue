@@ -8,14 +8,14 @@ const links = [
   ['Monitor', '/monitor', 'radio'],
   ['Clipes', '/monitor/clips', 'film'],
   ['Twitch', '/monitor/conexao', 'tv'],
-  ['OBS', '/monitor/overlays', 'layers'],
+  ['Overlays', '/overlays', 'layers'],
+  ['Transmissão', '/transmissao', 'antenna'],
   ['Redação', '/news', 'pen-line'],
   ['Pautas', '/news/pautas', 'inbox'],
   ['Nova matéria', '/news/novo', 'plus'],
   ['Cidades', '/news/cidades', 'map-pin'],
   ['Valores', '/news/valores', 'chart-line'],
   ['Base', '/news/base', 'database'],
-  ['Transmissão', '/news/transmissao', 'antenna'],
   ['Equipe', '/admin', 'users']
 ].map(([label, to, icon]) => ({
   label,
@@ -70,7 +70,13 @@ async function logout() {
     <slot v-if="route.path.startsWith('/news')" />
     <UDashboardPanel v-else>
       <template #header>
-        <UDashboardNavbar :title="route.path.startsWith('/monitor') ? 'Monitor' : 'Equipe'">
+        <UDashboardNavbar
+          :title="
+            route.path.startsWith('/monitor')
+              ? 'Monitor'
+              : links.find((item) => item.to === route.path)?.label
+          "
+        >
           <template #leading><UDashboardSidebarCollapse /></template>
         </UDashboardNavbar>
       </template>

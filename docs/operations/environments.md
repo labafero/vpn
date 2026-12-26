@@ -16,31 +16,29 @@ de confiar em observações antigas deste arquivo.
 
 ## GitHub Actions
 
-O [fluxo de entrega](../workflows/ambientes-pr.md) usa o mesmo Supabase `VPN_RP` em Production e Preview. Os dois ambientes protegidos aceitam somente a branch `main`.
+O [fluxo de entrega](../workflows/ambientes-pr.md) usa o Supabase de produção `VPN_RP`. O ambiente protegido aceita somente a branch `main`.
 
-| Ambiente | Secret | Uso | Revisão |
-| --- | --- | --- | --- |
-| `pr-preview` | `VERCEL_TOKEN` | Publicar Site e Sentry e remover o alias da PR | Automático |
+| Ambiente              | Secret            | Uso                                         | Revisão                                   |
+| --------------------- | ----------------- | ------------------------------------------- | ----------------------------------------- |
 | `supabase-production` | `SUPABASE_DB_URL` | Simulação manual ou aplicação de migrations | `anilsonlopes`, sem bypass administrativo |
 
-O repositório fornece `NUXT_PUBLIC_SUPABASE_URL` e `NUXT_PUBLIC_SUPABASE_KEY` como variáveis públicas. Revalidar os [ambientes](https://github.com/labafero/vpn/settings/environments) e a política de eventos específica de `fechar-preview.yml` ao diagnosticar acesso. O [histórico de validação](../workflows/ambientes-pr.md#evidências-de-implantação) registra o que foi comprovado.
+O repositório fornece `NUXT_PUBLIC_SUPABASE_URL` e `NUXT_PUBLIC_SUPABASE_KEY` como variáveis públicas. Revalidar os [ambientes](https://github.com/labafero/vpn/settings/environments) ao diagnosticar acesso.
 
 ## Vercel
 
 Equipe `anilson-lopes-projects` (Quila projects); os projetos estão vinculados ao repositório
 `labafero/vpn` com raiz correspondente ao aplicativo.
 
-| Aplicativo | Projeto       | Domínio                    |
-| ---------- | ------------- | -------------------------- |
-| Site       | `vpn-site`    | `vpn.labafero.com`         |
-| Sentry     | `vpn-sentry`  | `vpn-sentry.labafero.com`  |
+| Aplicativo | Projeto      | Domínio                   |
+| ---------- | ------------ | ------------------------- |
+| Site       | `vpn-site`   | `vpn.labafero.com`        |
+| Sentry     | `vpn-sentry` | `vpn-sentry.labafero.com` |
 
-Os domínios de produção usam autenticação VPN própria; a proteção dos previews
-permanece ativa. A interface do Monitor exige autenticação. Deployments de
+Os domínios de produção usam autenticação VPN própria. A interface do Monitor exige autenticação. Deployments de
 produção são direcionados por app; publicar um deles não autoriza publicar os
 demais.
 
-A configuração Git de Site e Sentry permite somente `main`. O GitHub Actions coordena os builds remotos de Preview. Conferir o deployment e o SHA conforme [publicação](../workflows/publicacao.md).
+A configuração Git de Site e Sentry permite somente `main`. Conferir o deployment e o SHA conforme [publicação](../workflows/publicacao.md).
 
 Variáveis privadas ficam somente no projeto Sentry:
 

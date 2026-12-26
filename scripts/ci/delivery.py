@@ -11,9 +11,6 @@ from urllib.parse import unquote, urlsplit
 REPO = 'labafero/vpn'
 REF = 'zxzigoaddoslkokbzmyc'
 DIR = 'supabase/migrations'
-TEAM = 'team_2jtnk9op6XJqsvnTSfafbETS'
-SITE = 'prj_jdfBpNeabXqUYLCXb4fwxRYX9ngO'
-SENTRY = 'prj_LSA0iDCAKmk8cMBmQJVMJkwRVyjk'
 
 
 def require(ok, message):
@@ -117,9 +114,7 @@ def migrate(run, files, new):
 def main():
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
     mode = sys.argv[1]
-    if mode == 'close':
-        from preview import close
-        return close(event['number'])
+    require(mode in ('plan', 'migrate'), 'Operação inválida')
     run = event['workflow_run']
     number = current(run)
     sha = run['head_sha']
@@ -137,9 +132,6 @@ def main():
     elif mode == 'migrate':
         require(new, 'Sem migrations novas')
         migrate(run, files, new)
-    elif mode == 'preview':
-        from preview import deploy
-        deploy(run, number)
 
 
 if __name__ == '__main__':

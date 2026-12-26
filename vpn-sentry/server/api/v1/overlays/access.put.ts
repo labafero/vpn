@@ -1,17 +1,17 @@
-import { defineEventHandler, getRouterParam, readBody } from 'h3'
+import { defineEventHandler, readBody } from 'h3'
 import { privateResponse } from '../../../utils/api-error'
 import { requireVpnUser } from '../../../utils/auth'
 import { requireMonitoringUuid } from '../../../utils/monitoring-validation'
-import { rememberObsKey } from '../../../utils/obs-overlay'
+import { selectObsChannel } from '../../../utils/obs-overlay'
 
 export default defineEventHandler((event) =>
   privateResponse(event, async () => {
     const user = await requireVpnUser(event)
-    const body = await readBody<{ key?: unknown } | undefined>(event)
-    return rememberObsKey(
+    const body = await readBody<{ channelId?: unknown }>(event)
+    const id = body?.channelId
+    return selectObsChannel(
       user.userId,
-      requireMonitoringUuid(getRouterParam(event, 'id')),
-      body?.key
+      id === null ? null : requireMonitoringUuid(typeof id === 'string' ? id : undefined)
     )
   })
 )

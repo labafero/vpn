@@ -160,7 +160,7 @@ const props = withDefaults(
   }
 )
 
-const route = useRoute()
+const sourceId = useOverlayBroadcaster()
 const now = ref(Date.now())
 const timezone = ref('LOCAL TIME')
 const uplinkStrength = ref(4)
@@ -176,7 +176,7 @@ const accentBorder = computed(() =>
 )
 const accentBackground = computed(() => (isConnected.value ? 'bg-cyan-300' : 'bg-red-500'))
 const nodeId = computed(() => {
-  const broadcaster = route.query.broadcaster
+  const broadcaster = sourceId.value
   if (typeof broadcaster !== 'string' || !broadcaster) return 'VPN-REMOTE'
   return broadcaster.slice(0, 8).toUpperCase()
 })

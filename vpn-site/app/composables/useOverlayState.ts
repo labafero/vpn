@@ -9,8 +9,7 @@ import getRandomManchete from '~/utils/manchetes-random'
 import type { Tables } from '~/types/database.types'
 
 export function useOverlayState() {
-  const route = useRoute()
-  const user = useSupabaseUser()
+  const broadcasterId = useOverlayBroadcaster()
   const supabase = useSupabaseClient()
 
   const broadcastConfig = useState<Tables<'broadcast_config'> | null>(
@@ -25,8 +24,6 @@ export function useOverlayState() {
   const loading = useState<boolean>('overlay:loading', () => false)
   const initialized = useState<boolean>('overlay:initialized', () => false)
   const randomHeadline = useState<string>('overlay:random-headline', () => getRandomManchete())
-
-  const broadcasterId = computed(() => (route.query.broadcaster as string) || user.value?.sub || '')
 
   const corKey = computed<CorPrimaria>(
     () => (cidadeConfig.value?.cor_primaria as CorPrimaria) ?? DEFAULT_COR
