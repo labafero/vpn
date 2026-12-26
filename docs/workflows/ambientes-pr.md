@@ -30,3 +30,9 @@ Production e Preview compartilham banco, Auth e Storage. A escrita afeta produç
 - `pr-preview` dispensa aprovação. Definir nele o secret `VERCEL_TOKEN` da equipe e conferir as variáveis públicas do repositório `NUXT_PUBLIC_SUPABASE_URL` e `NUXT_PUBLIC_SUPABASE_KEY`. Não reutilizar sessões pessoais do terminal.
 - Na Vercel, manter produção em `main`, Preview protegido e o segredo do proxy `NUXT_SENTRY_PROTECTION_BYPASS_SECRET` somente no servidor do Site em Preview. Conferir credenciais de Preview do Sentry, origens e URLs de retorno antes de testar. Preservar credenciais privadas fora do navegador. Não disparar workers ou integrações reais como teste.
 - Fazer a primeira validação com uma PR interna sem SQL. Confirmar que `migrate` foi pulado, verificar o alias e sua remoção ao fechar. Exercitar a aprovação com uma mudança de banco real revisada. Não criar migrations de teste no banco compartilhado.
+
+## Conferir a credencial sem aplicar migrations
+
+Em **Actions → Validar migrations sem escrita → Run workflow**, selecionar `main`. Revisar a execução pelo nome **Simular migrations de VPN_RP sem aplicar SQL** e aprovar o ambiente `supabase-production`. A aprovação vale somente para essa execução.
+
+O [workflow manual](../../.github/workflows/validar-migrations.yml) usa a credencial protegida, consulta as versões, roda `supabase db push --dry-run --skip-vault` e compara o histórico novamente. A simulação comprova conexão e leitura do histórico. Não testa permissões de escrita nem substitui a revisão das migrations reais.

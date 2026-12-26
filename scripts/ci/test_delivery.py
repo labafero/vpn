@@ -3,6 +3,7 @@ import unittest
 from unittest.mock import patch
 
 import delivery as d
+import dry_run
 import preview
 
 A = '20261214000300'
@@ -12,6 +13,27 @@ NEW = f'{d.DIR}/{B}_new.sql'
 
 
 class DeliveryTest(unittest.TestCase):
+    @patch.dict(os.environ, SUPABASE_DB_URL=f'postgres://postgres:test@db.{d.REF}.supabase.co/postgres')
+    @patch('dry_run.tree', return_value={OLD: 'a', NEW: 'b'})
+    @patch('dry_run.command')
+    def test_dry_run_never_applies(self, command, tree):
+        before = f'{A} | {A} |\n{B} | |'.encode()
+        after = f'{A} | {A} |\n{B} | {B} |'.encode()
+        for result in (before, after):
+            command.reset_mock()
+            command.side_effect = [b'', b'', before, b'', result]
+            if result == before:
+                dry_run.validate()
+            else:
+                with self.assertRaisesRegex(SystemExit, 'histórico mudou'):
+                    dry_run.validate()
+            calls = [c.args for c in command.call_args_list if c.args[0] == 'supabase']
+            self.assertEqual([args[1:3] for args in calls],
+                             [('migration', 'list'), ('db', 'push'), ('migration', 'list')])
+            self.assertIn('--dry-run', calls[1])
+            self.assertIn('--skip-vault', calls[1])
+            self.assertNotIn('--yes', calls[1])
+
     def test_only_append(self):
         base = {OLD: 'one'}
         self.assertEqual(d.additions(base, base), [])
