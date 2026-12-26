@@ -56,35 +56,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: python3 scripts/ci/delivery.py migrate
-
-  preview:
-    needs: [plan, migrate]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' &&
-      (needs.migrate.result == 'success' ||
-      (needs.plan.outputs.migrations == 'false' && needs.migrate.result == 'skipped'))
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    environment:
-      name: pr-preview
-      url: https://vpn-pr-${{ needs.plan.outputs.number }}.labafero.com
-    concurrency:
-      group: vpn-preview-${{ needs.plan.outputs.number }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: 24
-      - run: npm install --global vercel@68.10.0
-      - name: Publicar Sentry e Site do SHA validado
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          SUPABASE_URL: ${{ vars.NUXT_PUBLIC_SUPABASE_URL }}
-          SUPABASE_KEY: ${{ vars.NUXT_PUBLIC_SUPABASE_KEY }}
-        run: python3 scripts/ci/delivery.py preview

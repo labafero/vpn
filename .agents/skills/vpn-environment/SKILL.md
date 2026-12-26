@@ -15,7 +15,7 @@ Descobrir versões em `.nvmrc`, `package.json`, CI e [registro de ambientes](../
 
 Para Supabase, usar também a skill disponível `supabase`; não aplicar migrations para testar acesso. Segredos ficam fora do Git e do chat; login humano ocorre pelo fluxo oficial, com código inserido no terminal que o iniciou.
 
-Conferir os ambientes e nomes dos secrets conforme [Production e Preview](../../../docs/workflows/ambientes-pr.md). A CI testa SQL isoladamente. Apenas `migrate` de `entrega.yml` escreve no projeto compartilhado após revisão humana. Não usar a CLI para contornar aprovação ausente.
+Conferir os ambientes e nomes dos secrets conforme [CI, migrations e produção](../../../docs/workflows/ambientes-pr.md). A CI testa SQL isoladamente. Apenas `migrate` de `entrega.yml` escreve no projeto compartilhado após revisão humana. Não usar a CLI para contornar aprovação ausente.
 
 Para validar `SUPABASE_DB_URL` sem escrita, seguir a [simulação manual](../../../docs/workflows/ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations). Checar execução existente e data de rotação antes de iniciar outra. Usar `validar-migrations.yml` em `main`, enviar o link ao revisor e acompanhar até a conclusão. Nunca aprovar pelo usuário. Relatar separadamente cadastro, aprovação, conexão, pendências e comparação do histórico. A simulação não testa escrita.
 

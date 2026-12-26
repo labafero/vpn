@@ -8,7 +8,7 @@ Ler AGENTS.md, o PRD do app em `docs/product/`, ADRs relevantes em `docs/adr/`, 
 
 Mudanças complexas podem usar um plano de execução curto com resultado observável, limites, dependências, critérios e destino. Plano não é fonte durável de produto ou arquitetura: ao concluir a entrega, atualizar PRD/ADR para comportamento e decisões; verificações ficam nos testes, CI e PR. Remover o plano concluído.
 
-Para preparar máquina/acessos, usar [preparar ambiente](preparar-ambiente.md) via `vpn-environment`. Para preview em PR, produção ou acompanhamento de deploy existente, usar [publicação](publicacao.md) via `vpn-release`. Esses procedimentos detalham a execução sem substituir as autorizações e evidências deste fluxo.
+Para preparar máquina/acessos, usar [preparar ambiente](preparar-ambiente.md) via `vpn-environment`. Para produção ou acompanhamento de deploy existente, usar [publicação](publicacao.md) via `vpn-release`. Esses procedimentos detalham a execução sem substituir as autorizações e evidências deste fluxo.
 
 ## Descobrir antes de perguntar
 
@@ -30,7 +30,7 @@ Verificar o necessário à mudança e os checks exigidos pelo repositório. Roda
 
 ## Deploy web e banco
 
-Usar PR e CI para revisão e build. Após CI verde, acompanhar [Entrega da PR](ambientes-pr.md) e validar o Preview hospedado. O merge em `main` dispara produção pela Vercel. Consultar [publicação](publicacao.md).
+Usar PR e CI para revisão e build. Após CI verde, acompanhar [Entrega da PR](ambientes-pr.md) para conferir migrations. O merge em `main` dispara produção pela Vercel. Consultar [publicação](publicacao.md).
 
 A CI testa SQL isoladamente. O job `migrate` de `entrega.yml` aplica migrations no Supabase compartilhado somente após aprovação humana em `supabase-production`. Confirmar o histórico final. Aguardar a revisão no GitHub sem aplicar diretamente por CLI. Merge e deploy web não autorizam novas escritas.
 
@@ -44,7 +44,7 @@ Separar evidências:
 | ---------------- | ------------------------------------------------------------------------------------- |
 | Código local     | Comandos, resultado, commit ou diff verificado                                        |
 | Integração local | Serviços reais envolvidos, resposta observada e limpeza das fixtures                  |
-| Preview          | URL, commit publicado, configuração do destino e prova HTTP/UI                        |
+| Produção         | URL, commit publicado, configuração do destino e prova HTTP/UI                        |
 | Banco remoto     | Projeto confirmado, migrations existentes/pendentes, execução e verificação posterior |
 | Job remoto       | Agenda registrada e resposta HTTP da execução, não apenas enfileiramento              |
 | Produção         | Autorização compatível, resultado real e procedimento de reversão                     |

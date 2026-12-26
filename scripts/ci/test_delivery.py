@@ -1,10 +1,11 @@
+import json
 import os
 import unittest
 from unittest.mock import patch
 
 import delivery as d
 import dry_run
-import preview
+from pathlib import Path
 
 A = '20261214000300'
 B = '20261214000400'
@@ -96,25 +97,14 @@ class DeliveryTest(unittest.TestCase):
         self.assertIn('--yes', calls[4])
         self.assertEqual(calls[5][:3], ('supabase', 'migration', 'list'))
 
-    @patch('preview.github', return_value={'state': 'open'})
-    @patch('preview.api')
-    def test_reopened_pr_keeps_alias(self, api, github):
-        api.side_effect = [
-            dict(projectId=d.SITE, alias=preview.alias(42), deploymentId='d', uid='alias'),
-            dict(projectId=d.SITE, target=None, meta=dict(vpnPr='42'))
-        ]
-        with self.assertRaisesRegex(SystemExit, 'reaberta'):
-            preview.close(42)
-        self.assertEqual(api.call_count, 2)
-
-    @patch('preview.api')
-    def test_alias(self, api):
-        record = dict(projectId=d.SITE, alias=preview.alias(42), deploymentId='deploy')
-        api.return_value = dict(projectId=d.SITE, target=None, meta=dict(vpnPr='42'))
-        preview.owned(record, 42)
-        api.return_value['target'] = 'production'
-        with self.assertRaises(SystemExit):
-            preview.owned(record, 42)
+    def test_only_main_deploys(self):
+        root = Path(__file__).resolve().parents[2]
+        for app in ('vpn-site', 'vpn-sentry'):
+            config = json.loads((root / app / 'vercel.json').read_text())
+            self.assertEqual(config['git']['deploymentEnabled'], {'**': False, 'main': True})
+        workflow = (root / '.github/workflows/entrega.yml').read_text()
+        self.assertNotIn('VERCEL_TOKEN', workflow)
+        self.assertNotIn('preview:', workflow)
 
 
 if __name__ == '__main__':

@@ -21,9 +21,9 @@ pnpm typecheck     # typecheck de todos os workspaces
 
 Pipeline de CI: `lint → format:check → typecheck → contracts:check → test:foundation → build`, além do job de banco isolado.
 
-Para apps web, usar PR + CI. Após CI verde, o workflow de [entrega da PR](docs/workflows/ambientes-pr.md) publica o Preview do SHA validado. O merge em `main` dispara produção na Vercel.
+Para apps web, usar PR + CI. Após CI verde, o workflow de [entrega da PR](docs/workflows/ambientes-pr.md) confere as migrations sem publicar a branch. O merge em `main` dispara produção na Vercel.
 
-Site e Sentry compartilham `VPN_RP` entre Preview e Production. A CI testa SQL isoladamente. No fluxo automático, apenas o job `migrate` de `entrega.yml` exige aprovação humana em `supabase-production` antes do Preview. Não contornar esse controle via CLI. Merge não autoriza migrations. Para testar o secret e a aprovação, usar o [dry run manual](docs/workflows/ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) em `main`. Ele exige aprovação humana separada e não aplica SQL.
+Site e Sentry compartilham `VPN_RP` em produção. A CI testa SQL isoladamente. No fluxo automático, apenas o job `migrate` de `entrega.yml` exige aprovação humana em `supabase-production`. Não contornar esse controle via CLI. Merge não autoriza migrations. Para testar o secret e a aprovação, usar o [dry run manual](docs/workflows/ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) em `main`. Ele exige aprovação humana separada e não aplica SQL.
 
 ## Estado atual do produto
 
@@ -106,7 +106,7 @@ Duas superfícies distintas:
 - Para planejar mudanças no monorepo, usar [vpn-plan](.agents/skills/vpn-plan/SKILL.md); para implementar mudanças autorizadas, usar [vpn-implement](.agents/skills/vpn-implement/SKILL.md). Identificar as versões instaladas e consultar a documentação oficial correspondente da stack antes de definir ou implementar o caminho técnico. Não introduzir workarounds sem pedido explícito.
 - Para descobrir ambientes e acessos, consultar [docs/operations/environments.md](docs/operations/environments.md) e verificar CLI/API/MCP antes de pedir nomes ou URLs ao usuário. Revalidar o registro na conta; não tratá-lo como estado atual garantido.
 - Para preparar uma máquina, autenticar ferramentas ou diagnosticar o ambiente local, usar [vpn-environment](.agents/skills/vpn-environment/SKILL.md).
-- Para deploy Vercel, preview em PR, acompanhamento/status de deployment ou validação da UI publicada, usar [vpn-release](.agents/skills/vpn-release/SKILL.md) e [docs/workflows/publicacao.md](docs/workflows/publicacao.md). Essas instruções específicas do VPN complementam as skills de fornecedores; preservar autorizações já dadas e o destino pedido pelo usuário.
+- Para deploy Vercel, acompanhamento/status de deployment ou validação da UI publicada, usar [vpn-release](.agents/skills/vpn-release/SKILL.md) e [docs/workflows/publicacao.md](docs/workflows/publicacao.md). Essas instruções específicas do VPN complementam as skills de fornecedores; preservar autorizações já dadas e o destino pedido pelo usuário.
 
 ## Fundação privada
 

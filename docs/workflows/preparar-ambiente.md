@@ -1,6 +1,6 @@
 # Preparar ambiente para desenvolver e publicar
 
-Consultar [Production e Preview](ambientes-pr.md) para o fluxo por PR. O Supabase é compartilhado. Validar por leitura e preservar a autorização específica para escritas.
+Consultar [CI, migrations e produção](ambientes-pr.md) para o fluxo por PR. O Supabase é compartilhado. Validar por leitura e preservar a autorização específica para escritas.
 
 Procedimento da skill [vpn-environment](../../.agents/skills/vpn-environment/SKILL.md). A política comum está em [entrega](entrega.md); conta e destinos ficam em [ambientes](../operations/environments.md). Este procedimento não autoriza deploy ou alteração de banco.
 
@@ -14,7 +14,7 @@ No shell, verificar `command -v`/`type -a` e versões de Node, pnpm, Vercel, Sup
 
 1. Consultar a PR e os checks do SHA atual no GitHub. A CI executa o build dos apps afetados e os testes de banco em stack isolada. Para conferir uma interface publicada, usar [publicação](publicacao.md) e verificar o SHA do deployment.
 2. Para preparar acessos, seguir diretamente para [acesso às contas](#acesso-às-contas). Usar sessões existentes por CLI, API ou MCP. Se faltar uma ferramenta, instalar apenas o necessário para a operação.
-3. Executar localmente apenas validações pertinentes que ainda precisem de evidência. Não iniciar Site, Sentry, Docker ou Supabase local, nem fazer builds locais sem pedido explícito. Se faltar um preview, registrar a lacuna. Não criar deploy nem iniciar servidor por conta própria.
+3. Executar localmente apenas validações pertinentes que ainda precisem de evidência. Não iniciar Site, Sentry, Docker ou Supabase local, nem fazer builds locais sem pedido explícito. Se faltar evidência hospedada, registrar a lacuna. Não criar deploy nem iniciar servidor por conta própria.
 
 ## Runtime e dependências para checks locais
 
@@ -66,11 +66,11 @@ No Supabase, confirmar ref e consultar migrations com o projeto vinculado; `migr
 Para conferir os secrets do Actions, consultar somente nomes e datas.
 
 ```bash
-gh secret list --env pr-preview --json name,updatedAt
+
 gh secret list --env supabase-production --json name,updatedAt
 ```
 
-A presença de um nome confirma o cadastro. Para verificar o uso efetivo, consultar o último Preview com `VERCEL_TOKEN` ou a [simulação aprovada](ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) com `SUPABASE_DB_URL`. Conferir se a execução é posterior à atualização do secret. Login local e conexão pelo runner são verificações distintas.
+A presença de um nome confirma o cadastro. Para verificar o uso efetivo, consultar a [simulação aprovada](ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) com `SUPABASE_DB_URL`. Conferir se a execução é posterior à atualização do secret. Login local e conexão pelo runner são verificações distintas.
 
 Para verificar alinhamento, confirmar o projeto com `supabase projects list`. Se necessário, vincular com `supabase link --project-ref <ref-confirmada>` na raiz e executar `supabase migration list --linked`. Comparar as duas colunas por versão. Divergências devem ser relatadas sem aplicar migrations.
 

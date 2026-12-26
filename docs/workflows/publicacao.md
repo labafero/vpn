@@ -1,6 +1,6 @@
 # Publicar, acompanhar e validar uma entrega VPN
 
-Consultar [Production e Preview](ambientes-pr.md) para o fluxo por PR. O Supabase é compartilhado. Validar por leitura e preservar a autorização específica para escritas.
+Consultar [CI, migrations e produção](ambientes-pr.md) para o fluxo por PR. O Supabase é compartilhado. Validar por leitura e preservar a autorização específica para escritas.
 
 Procedimento da skill [vpn-release](../../.agents/skills/vpn-release/SKILL.md). Usar [entrega](entrega.md) para autorizações e continuidade, e [ambientes](../operations/environments.md) para descobrir os destinos. Preparação de máquina fica em [preparar ambiente](preparar-ambiente.md).
 
@@ -8,23 +8,18 @@ Procedimento da skill [vpn-release](../../.agents/skills/vpn-release/SKILL.md). 
 
 Recuperar aplicativo/projeto, equipe, branch, SHA completo, PR, ambiente, domínio e autorização existente. Revalidar o projeto/root directory na conta. Ler o diff e executar os checks pertinentes antes de publicar. Não repetir aprovação compatível já dada; não inferir merge, produção dos outros aplicativos ou mudança no banco.
 
-| Pedido                                   | Caminho                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------- |
-| PR interna com CI verde                  | Acompanhar Entrega da PR e o alias por número                      |
-| Merge/push em `main`                     | Deploy automático de produção                                      |
-| Publicação manual de um aplicativo       | Publicação direcionada por CLI                                     |
-| Acompanhar/status/abrir deploy existente | Consultar o deployment existente                                   |
+| Pedido                                   | Caminho                          |
+| ---------------------------------------- | -------------------------------- |
+| PR interna com CI verde                  | Conferir a etapa de migrations   |
+| Merge/push em `main`                     | Deploy automático de produção    |
+| Publicação manual de um aplicativo       | Publicação direcionada por CLI   |
+| Acompanhar/status/abrir deploy existente | Consultar o deployment existente |
 
-Os arquivos de [Site](../../vpn-site/vercel.json) e [Sentry](../../vpn-sentry/vercel.json) restringem a [integração Git](https://vercel.com/docs/project-configuration/git-configuration) a `main`. O workflow coordena o Preview via [Vercel CLI](https://vercel.com/docs/cli/deploy) após a CI e a etapa condicional de migrations.
+Os arquivos de [Site](../../vpn-site/vercel.json) e [Sentry](../../vpn-sentry/vercel.json) restringem a [integração Git](https://vercel.com/docs/project-configuration/git-configuration) a `main`.
 
-## Preview associado à PR
+## Validação na PR
 
-1. Conferir número e head SHA via `gh pr view <numero> --json headRefName,headRefOid,url`. Conferir a CI com `gh pr checks <numero>`.
-2. Localizar a execução de `entrega.yml` e verificar o número e o SHA da PR no resumo de `plan`. O SHA do próprio workflow é o da branch padrão. Se houver revisão pendente, seguir [aprovação das migrations](ambientes-pr.md#aprovação-das-migrations).
-3. A integração Git da Vercel permite somente `main`. O padrão `**` também cobre branches com barras. Um registro Git cancelado pode coexistir com o Preview bem-sucedido do Actions. Conferir o resultado de `preview` pelo SHA e pelos IDs de deployment.
-4. Conferir nos logs os IDs de Site e Sentry e validar o alias do Site. Não duplicar deployments enquanto o workflow estiver em andamento. Se o workflow ainda não estiver em `main`, relatar a pendência.
-
-Ao fechar a PR, verificar **Remover alias da PR** e a ausência do alias na Vercel. Um DNS curinga pode continuar resolvendo o domínio. A remoção não desfaz migrations nem exclui os deployments históricos.
+Conferir o SHA com `gh pr view <numero> --json headRefOid` e a CI com `gh pr checks <numero>`. Após a CI, conferir o resumo de `plan` em `entrega.yml` e seguir a [aprovação das migrations](ambientes-pr.md#aprovação-das-migrations) se necessário. Não publicar a branch da PR.
 
 ## Produção direcionada
 
@@ -48,7 +43,7 @@ Registrar ID/URL e target retornados. O comando com `--no-wait` pode imprimir um
 Uma observação read-only reproduzível:
 
 ```bash
-python3 .agents/skills/vpn-release/scripts/deployment_status.py <dpl_id> --scope <equipe> --project <nome-ou-id> --target <preview-ou-production> --sha <sha-completo>
+python3 .agents/skills/vpn-release/scripts/deployment_status.py <dpl_id> --scope <equipe> --project <nome-ou-id> --target production --sha <sha-completo>
 ```
 
 Em produção acrescentar `--domain <hostname-oficial>`. O helper usa a API autenticada pela CLI e imprime somente evidências selecionadas; não publica, promove ou muda aliases.
@@ -60,7 +55,7 @@ Em produção acrescentar `--domain <hostname-oficial>`. O helper usa a API aute
 | 1       | Projeto/target/SHA incorreto ou falha terminal                | Investigar; não validar nem promover o artefato errado |
 | 3       | Falha de CLI/acesso/schema/estado desconhecido                | Diagnosticar autenticação, ajuda e resposta suportada  |
 
-Sem `--sha`, a consulta pode informar status, mas `commitVerified` será falso. Não apresentar esse resultado como prova do commit da PR. Target nulo em um preview comum é normal na API Vercel; custom environments não devem ser tratados como preview por suposição.
+Sem `--sha`, a consulta pode informar status, mas `commitVerified` será falso. Não apresentar esse resultado como prova do commit da PR.
 
 Consultar a cada 15–30s, com esperas de no máximo 45s por chamada e atualizações ao usuário em até 60s. Adotar um prazo de observação (por exemplo, dez minutos), ajustável quando houver progresso concreto. Ao excedê-lo, consultar fila/logs e registrar estado/ponto de retomada; não criar outro deploy nem manter um loop silencioso. ERROR/CANCELED interrompem a espera. Correção e nova tentativa dependem da causa e da autorização vigente; não repetir cegamente.
 
@@ -68,7 +63,7 @@ Logs: `vercel inspect <url> --scope <equipe> --logs`. Usar o ID/URL registrado, 
 
 ## Verificar o destino e registrar
 
-Seguir a [referência de navegador](../../.agents/skills/vpn-release/references/browser.md). Preview protegido pode exigir sessão/cookie de automação autorizado; manter a proteção e não colocar segredo em URL. Validar a funcionalidade alterada, não somente título ou status 200. Em produção usar o domínio oficial, não apenas a URL gerada.
+Seguir a [referência de navegador](../../.agents/skills/vpn-release/references/browser.md). Validar a funcionalidade alterada, não somente título ou status 200. Em produção usar o domínio oficial, não apenas a URL gerada.
 
 Registrar em `docs/operations/environments.md` somente mudanças duradouras no estado operacional, como configuração de domínio, cron ou credencial por nome. Estado efêmero de deployment, CI, build e prova HTTP/UI fica na saída das ferramentas e na PR, sem criar relatório documental por entrega. Evitar copiar IDs da última entrega para a próxima como se fossem atuais.
 
