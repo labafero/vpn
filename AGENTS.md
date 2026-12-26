@@ -23,7 +23,7 @@ Pipeline de CI: `lint → format:check → typecheck → contracts:check → tes
 
 Para apps web, usar PR + CI. Após CI verde, o workflow de [entrega da PR](docs/workflows/ambientes-pr.md) publica o Preview do SHA validado. O merge em `main` dispara produção na Vercel.
 
-Site e Sentry compartilham `VPN_RP` entre Preview e Production. A CI testa SQL isoladamente. Apenas o job `migrate` de `entrega.yml` exige aprovação humana em `supabase-production` antes do Preview. Não contornar esse controle via CLI. Merge não autoriza migrations.
+Site e Sentry compartilham `VPN_RP` entre Preview e Production. A CI testa SQL isoladamente. No fluxo automático, apenas o job `migrate` de `entrega.yml` exige aprovação humana em `supabase-production` antes do Preview. Não contornar esse controle via CLI. Merge não autoriza migrations. Para testar o secret e a aprovação, usar o [dry run manual](docs/workflows/ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) em `main`. Ele exige aprovação humana separada e não aplica SQL.
 
 ## Estado atual do produto
 

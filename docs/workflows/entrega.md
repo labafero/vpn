@@ -34,6 +34,8 @@ Usar PR e CI para revisão e build. Após CI verde, acompanhar [Entrega da PR](a
 
 A CI testa SQL isoladamente. O job `migrate` de `entrega.yml` aplica migrations no Supabase compartilhado somente após aprovação humana em `supabase-production`. Confirmar o histórico final. Aguardar a revisão no GitHub sem aplicar diretamente por CLI. Merge e deploy web não autorizam novas escritas.
 
+Para validar apenas a credencial e a aprovação, usar a [simulação manual](ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) em `main`. Ela exige revisão humana própria e não autoriza a aplicação posterior.
+
 Mudanças em autenticação, sessão ou autorização devem provar o percurso inteiro do usuário pelas aplicações envolvidas, e não somente o app alterado: portal Site, retorno ao Monitor/News e uma operação autenticada do Sentry (`/api/v1/me` ou fluxo de negócio equivalente). Cobrir também logout e o estado sem sessão quando fizerem parte da mudança. Registrar separadamente apps locais e serviços remotos usados na prova.
 
 Separar evidências:

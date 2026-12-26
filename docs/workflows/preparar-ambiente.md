@@ -63,6 +63,15 @@ Para o VPN existente, consultar os dois projetos com `vercel project inspect <pr
 
 No Supabase, confirmar ref e consultar migrations com o projeto vinculado; `migration list` é evidência de alinhamento, não autorização para `db push`, `db reset` ou operação SQL. Uma leitura por CLI não comprova os fluxos Auth/Data API do aplicativo. A CI atual sobe uma instância isolada para testes SQL e não publica migrations no projeto hospedado; consultar o job `migrate` em `entrega.yml` para a entrega remota protegida.
 
+Para conferir os secrets do Actions, consultar somente nomes e datas.
+
+```bash
+gh secret list --env pr-preview --json name,updatedAt
+gh secret list --env supabase-production --json name,updatedAt
+```
+
+A presença de um nome confirma o cadastro. Para verificar o uso efetivo, consultar o último Preview com `VERCEL_TOKEN` ou a [simulação aprovada](ambientes-pr.md#conferir-a-credencial-sem-aplicar-migrations) com `SUPABASE_DB_URL`. Conferir se a execução é posterior à atualização do secret. Login local e conexão pelo runner são verificações distintas.
+
 Para verificar alinhamento, confirmar o projeto com `supabase projects list`. Se necessário, vincular com `supabase link --project-ref <ref-confirmada>` na raiz e executar `supabase migration list --linked`. Comparar as duas colunas por versão. Divergências devem ser relatadas sem aplicar migrations.
 
 Preservar os arquivos privados existentes. Não criar `.env` nem importar variáveis da Vercel para preparar acessos ou rodar checks comuns. Quando uma validação precisar de configuração, usar somente as variáveis necessárias e conferir os padrões do projeto antes de fixar URLs de localhost. Restringir a permissão dos arquivos `.env` a `600`. Manter sessões das CLIs em seus locais oficiais. Arquivos privados não entram no Git, logs ou deploy.

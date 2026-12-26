@@ -14,9 +14,16 @@ de confiar em observações antigas deste arquivo.
   e a chave pública do Supabase hospedado. Site usa a porta 3000 e Sentry,
   a 3003. Os segredos do servidor ainda não estão configurados.
 
-## Transição para previews por PR
+## GitHub Actions
 
-O [fluxo por PR](../workflows/ambientes-pr.md) compartilha `VPN_RP` (Free). Os environments GitHub `supabase-production` e `pr-preview` aceitam somente `main`. Apenas o primeiro exige aprovação. Revalidar os secrets por nome e conferir se os workflows já chegaram à branch padrão. As sobrescritas legadas de `next-release` usam o Sentry de produção e não devem orientar os previews das PRs.
+O [fluxo de entrega](../workflows/ambientes-pr.md) usa o mesmo Supabase `VPN_RP` em Production e Preview. Os dois ambientes protegidos aceitam somente a branch `main`.
+
+| Ambiente | Secret | Uso | Revisão |
+| --- | --- | --- | --- |
+| `pr-preview` | `VERCEL_TOKEN` | Publicar Site e Sentry e remover o alias da PR | Automático |
+| `supabase-production` | `SUPABASE_DB_URL` | Simulação manual ou aplicação de migrations | `anilsonlopes`, sem bypass administrativo |
+
+O repositório fornece `NUXT_PUBLIC_SUPABASE_URL` e `NUXT_PUBLIC_SUPABASE_KEY` como variáveis públicas. Revalidar os [ambientes](https://github.com/labafero/vpn/settings/environments) e a política de eventos específica de `fechar-preview.yml` ao diagnosticar acesso. O [histórico de validação](../workflows/ambientes-pr.md#evidências-de-implantação) registra o que foi comprovado.
 
 ## Vercel
 
