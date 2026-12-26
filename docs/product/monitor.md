@@ -135,11 +135,11 @@ timestamp.
 
 ## Overlays para OBS
 
-O painel e o agente usam `/overlays/<nome>#<token>` nas fontes de navegador. O token é único por conta VPN. A opção de dados fica antes do fragmento, como em `/overlays/cinema?dados=1#<token>`. Qualquer pessoa com um dos links pode ler o feed do canal selecionado. O dono deve manter todos os links em segredo.
+O painel autenticado em `/overlays` separa Fonte VPN e Cenas do OBS. Uma única URL `/overlays/fonte#<token>` acompanha a seleção da conta. Coloque a Fonte de Navegador acima do jogo e use Ocultar para deixá-la transparente. O token é de leitura e permite consultar o feed do canal selecionado. Mantenha o link em segredo.
 
 Em `/overlays`, a aba Cenas oferece quatro cenas animadas em loop para início, pausa, encerramento e fora do ar. A cena acompanha as dimensões da Fonte de Navegador, incluindo 1920 × 1080 e 2560 × 1080.
 
-O dono do canal pode gerar quatro fontes de navegador inspiradas no Overlay Deck,
+O dono do canal pode escolher quatro estilos inspiradas no Overlay Deck,
 com prévias e fontes de navegador de 1920 × 1080 para uma captura de
 2560 × 1080 ajustada à largura da live. Cinema usa duas faixas fixas de 135 px
 e Tarja inferior uma faixa fixa de 270 px.
@@ -148,19 +148,14 @@ sinal no topo e as notícias e o último clipe no rodapé. Handcam GIF mantém a
 composição e substitui a moldura por um GIF pseudo-aleatório do Openverse,
 restringido a licenças CC0, domínio público e CC BY; o overlay mostra título,
 autoria, fonte e licença. Cinema distribui os painéis nas duas faixas. Tarja
-inferior concentra os dados no rodapé. As quatro fontes mostram o estado da
+inferior concentra os dados no rodapé. Os quatro estilos mostram o estado da
 live, título, categoria, duração e o último clipe com a detecção disponível.
 As manchetes recentes do VPN News entram em rotação com a tag da cidade,
 independentemente da cidade do canal. O endereço
-público do VPN News fica visível junto às manchetes. A opção `dados=1` abre,
+público do VPN News fica visível junto às manchetes. A opção Mostrar painel de dados abre,
 na mesma fonte, o painel de canal, consentimentos, gatilhos, sessões, clipes e
 detecções.
 
 O dono cria, substitui ou revoga o token em Overlays, sem depender da Twitch. Na aba Monitor, escolhe ou desvincula o canal que fornece os dados sem trocar a URL. Reconectar a Twitch exige selecionar novamente o canal. A aba News exige acesso editorial. As fontes anteriores com UUID ou chave de canal devem ser atualizadas uma vez no OBS.
 
-O plugin VPN para OBS reutiliza o pareamento autenticado do Monitor, pode emitir
-cenas predefinidas para cada overlay do Monitor sem copiar links e apresenta o
-estado do agente local. Cenas e coleções permanecem no OBS na versão inicial;
-sincronizá-las na conta VPN é uma evolução futura. Outra evolução planejada é
-triagem de eventos operacionais selecionados do agente para exibição nesses
-overlays, sem áudio, transcrição integral, credenciais ou chaves privadas.
+Para controlar o OBS pelo celular, habilite **Permitir troca de cenas pelo VPN** no plugin pareado. O painel Cenas do OBS exibe até 200 cenas da coleção atual e informa a cena ativa conforme a confirmação do OBS. A troca de coleção desliga o controle. A troca real de cena independe da seleção da Fonte VPN e não inicia gravação ou transmissão.

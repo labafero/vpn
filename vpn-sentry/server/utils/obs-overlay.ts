@@ -1,3 +1,4 @@
+import type { components } from '@vpn/contracts'
 import { createHash, randomBytes } from 'node:crypto'
 import { FoundationError } from './api-error'
 import { getFoundationDatabase } from './private-database'
@@ -18,7 +19,27 @@ function encryptionConfig() {
   return { key, version: `obs-overlay:${version}` }
 }
 
+type Display = components['schemas']['ObsDisplay']
+const groups = {
+  oculto: 'scene',
+  comecando: 'scene',
+  pausa: 'scene',
+  encerrando: 'scene',
+  'fora-do-ar': 'scene',
+  jornal: 'news',
+  idle: 'news',
+  'stream-signal': 'news',
+  'stream-signal-deck': 'news',
+  'stream-signal-deck-random': 'news',
+  handcam: 'monitor',
+  'handcam-gif': 'monitor',
+  cinema: 'monitor',
+  'tarja-inferior': 'monitor'
+} satisfies Record<Display['source'], string>
+
+const hidden: Display = { source: 'oculto', showData: false }
 type OverlayAccount = {
+  display: Display
   ownerId: string
   channelId: string | null
   editorial: boolean
@@ -28,6 +49,7 @@ async function lookup(ownerId: string | null, token: string | null) {
   const sql = getFoundationDatabase()
   const [row] = await sql<(OverlayAccount & { encrypted_key: EncryptedSecret })[]>`
     SELECT k.owner_id AS "ownerId", k.encrypted_key,
+      jsonb_build_object('source',k.active_source,'showData',k.show_data) AS display,
       CASE WHEN pc.status = 'connected' AND pc.connected_at <= k.selected_at THEN c.id END AS "channelId",
       EXISTS(SELECT 1 FROM public.editorial_members e WHERE e.user_id = k.owner_id) AS editorial
     FROM private.account_overlay_tokens k
@@ -35,17 +57,23 @@ async function lookup(ownerId: string | null, token: string | null) {
     LEFT JOIN public.provider_connections pc ON pc.id = c.connection_id
     WHERE k.owner_id = ${ownerId} OR k.token_hash = ${token}
   `
+  if (row) {
+    const group = groups[row.display.source]
+    if ((group === 'news' && !row.editorial) || (group === 'monitor' && !row.channelId))
+      row.display = hidden
+  }
   return row
 }
 
 export async function readObsAccess(ownerId: string, agentChannel?: string) {
   const row = await lookup(ownerId, null)
   if (!row || (agentChannel && row.channelId !== agentChannel))
-    return { key: null, channelId: null, editorial: false }
+    return { key: null, channelId: null, editorial: false, display: hidden }
   const config = encryptionConfig()
   return {
     key: decryptSecret(row.encrypted_key, config.key, config.version),
     channelId: row.channelId,
+    display: row.display,
     editorial: row.editorial
   }
 }
@@ -87,7 +115,12 @@ export async function resolveObsSource(key: string | undefined): Promise<Overlay
   if (!isObsKey(key)) throw new FoundationError(401)
   const row = await lookup(null, digest(key))
   if (!row) throw new FoundationError(401)
-  return { ownerId: row.ownerId, channelId: row.channelId, editorial: row.editorial }
+  return {
+    ownerId: row.ownerId,
+    channelId: row.channelId,
+    editorial: row.editorial,
+    display: row.display
+  }
 }
 
 export async function requireObsKey(key: string | undefined, expectedChannel?: string) {
@@ -95,4 +128,22 @@ export async function requireObsKey(key: string | undefined, expectedChannel?: s
   if (!channelId || (expectedChannel && channelId !== expectedChannel))
     throw new FoundationError(401)
   return { channelId, ownerId }
+}
+
+export async function chooseOverlay(ownerId: string, display: Display) {
+  if (
+    !display ||
+    typeof display.source !== 'string' ||
+    !Object.hasOwn(groups, display.source) ||
+    typeof display.showData !== 'boolean'
+  )
+    throw new FoundationError(400)
+  const group = groups[display.source]
+  const account = await lookup(ownerId, null)
+  if (!account) throw new FoundationError(404)
+  if ((group === 'news' && !account.editorial) || (group === 'monitor' && !account.channelId))
+    throw new FoundationError(403)
+  const sql = getFoundationDatabase()
+  await sql`UPDATE private.account_overlay_tokens SET active_source=${display.source}, show_data=${group === 'monitor' && display.showData} WHERE owner_id=${ownerId}`
+  return readObsAccess(ownerId)
 }

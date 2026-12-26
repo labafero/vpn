@@ -54,7 +54,7 @@ Esse é o único arquivo necessário para instalar. Veja os
 3. Em Áudio, confira as fontes que o plugin carrega ao iniciar o OBS; use
    Atualizar fontes após adicionar novas fontes. Inicie a detecção para ver
    blocos recebidos e nível de pico.
-4. Em Cenas, adicione os overlays predefinidos de Monitor ou News sem copiar URLs.
+4. Em Cenas, adicione a Fonte VPN à cena atual. Ative **Permitir troca de cenas pelo VPN** para escolher a cena real em **Overlays → Cenas do OBS** pelo celular.
 5. Em Gatilhos, crie ou edite frases e ative/desative as regras do canal. A
    alteração é salva no Sentry e o agente recarrega a configuração local.
 6. Em Atividade, confira trechos analisados e detecções: zero trechos significa
@@ -88,4 +88,4 @@ permanece como evolução futura no roadmap.
 
 ### Site unificado
 
-Atualize juntos o agente e o plugin. Em Conectar, confira o domínio do jornal e a rota /monitor/agente/conectar. Em `/overlays`, crie o token da conta e selecione o canal pareado na aba Monitor. O agente apenas recupera o token existente. Atualize as fontes antigas uma vez. Todos os links seguem `/overlays/<nome>#<token>` e devem ficar em segredo. A troca do token exige atualizar todas as fontes. Se o banco mudar, pareie novamente e crie novas fontes. O navegador de origem do OBS precisa acessar o domínio sem uma tela de proteção da Vercel.
+Atualize juntos o agente e o plugin. Em Conectar, confira o domínio do jornal e a rota /monitor/agente/conectar. Em `/overlays`, crie o token da conta e selecione o canal pareado na aba Monitor. O agente apenas recupera o token existente. Atualize as fontes antigas uma vez. Use uma única URL `/overlays/fonte#<token>` e mantenha o link em segredo. Ao substituir o token, atualize a fonte. Se o banco mudar, pareie novamente e crie novas fontes. O navegador de origem do OBS precisa acessar o domínio sem uma tela de proteção da Vercel.

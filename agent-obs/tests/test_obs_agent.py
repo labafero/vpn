@@ -26,11 +26,8 @@ class OverlayTests(unittest.TestCase):
             "channelId": "selected", "key": key, "editorial": True
         }).encode())
         presets = _load_overlay_presets(session)
-        self.assertEqual(len(presets), 9)
-        self.assertFalse(any(p["url"].split("#")[0].endswith(("/spectrum", "/no-signal")) for p in presets))
-        for preset in presets:
-            self.assertTrue(preset["url"].startswith(f"{MONITOR_URL}/overlays/"))
-            self.assertTrue(preset["url"].endswith(f"#{key}"))
+        self.assertEqual(len(presets), 1)
+        self.assertEqual(presets[0]["url"], f"{MONITOR_URL}/overlays/fonte#{key}")
         request.return_value = io.BytesIO(b'{"key":null}')
         with redirect_stdout(io.StringIO()):
             self.assertEqual(_load_overlay_presets(session), [])
@@ -38,6 +35,20 @@ class OverlayTests(unittest.TestCase):
         for call in request.call_args_list:
             self.assertEqual(call.args[0], "https://example.test/overlays/access")
             self.assertNotIn("method", call.kwargs)
+
+
+    @patch("vpn_obs_agent.open_vpn_request")
+    def test_scene_bridge_only_dispatches_local_ids_and_clears_on_exit(self, request):
+        from vpn_obs_agent import scene_bridge
+
+        report = {"instanceId": "desktop", "scenes": [{"id": "local"}], "activeId": None}
+        lines = io.StringIO((json.dumps(report) + "\n") * 2)
+        output = io.StringIO()
+        request.side_effect = [io.BytesIO(json.dumps({"targetId": value}).encode()) for value in ("local", "other", None)]
+        self.assertEqual(scene_bridge({"agentToken": "agent", "sentryApiUrl": "https://example.test"}, lines, output), 0)
+        self.assertEqual([json.loads(row)["targetId"] for row in output.getvalue().splitlines()], ["local", None])
+        self.assertEqual(json.loads(request.call_args.kwargs["data"])["scenes"], [])
+        self.assertEqual(scene_bridge({"accessToken": "login"}, lines, output), 2)
 
 
 class DetectionTests(unittest.TestCase):

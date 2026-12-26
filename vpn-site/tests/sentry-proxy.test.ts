@@ -167,6 +167,15 @@ test('clip routes require strict UUID, method and CSRF', () => {
   ).toBe(false)
 })
 
+test('only the signed-in panel can send scene requests through the CSRF checked proxy', () => {
+  for (const path of ['overlays/display', 'overlays/scenes']) {
+    expect(allowSentryRequest(path, 'PUT', origin, '1', origin)).toBe(true)
+    expect(allowSentryRequest(path, 'PUT', origin, undefined, origin)).toBe(false)
+    expect(allowSentryRequest(path, 'PUT', 'https://other.test', '1', origin)).toBe(false)
+  }
+  expect(allowSentryRequest('overlays/sync', 'POST', origin, '1', origin)).toBe(false)
+})
+
 test('reads account OBS access and protects channel selection', () => {
   const path = 'overlays/access'
   expect(allowSentryRequest(path, 'GET', undefined, undefined, origin)).toBe(true)

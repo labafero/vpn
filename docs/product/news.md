@@ -25,9 +25,8 @@ revisada por uma pessoa; o app também fornece overlays autocontidos para OBS.
 - Ferramentas editoriais de valores de mercado com histórico por série e
   visualização de stocks em overlay, quando houver cotação aplicável.
 - Overlays de OBS com rotas simples, leves e independentes do dashboard.
-- A equipe editorial configura título e cidade em `/transmissao`. O menu Overlays (`/overlays`) separa Cenas, News e Monitor em abas com as mesmas ações de abrir e copiar.
-- Cenas predefinidas para as rotas de overlay, adicionadas pelo plugin VPN para
-  OBS sem copiar URLs manualmente.
+- A equipe editorial configura título e cidade em `/transmissao`. O menu Overlays (`/overlays`) permite ativar os overlays do News na Fonte VPN sem alterar o endereço no OBS.
+- A Fonte VPN pode ser adicionada pelo plugin à cena atual do OBS.
 - Identidade visual por cidade baseada em `city_config.cor_primaria` e no mapa
   estático de cores do app.
 

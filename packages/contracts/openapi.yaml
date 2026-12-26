@@ -815,6 +815,84 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MonitoringChannel' }
+  /overlays/display:
+    put:
+      operationId: chooseOverlay
+      summary: Seleciona o conteúdo da fonte VPN
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObsDisplay' }
+      responses:
+        '200':
+          description: Estado atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsOverlayAccess' }
+        default:
+          description: Erro da solicitação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /overlays/scenes:
+    get:
+      operationId: readObsScenes
+      summary: Consulta o OBS pareado da conta
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Estado atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsRemoteState' }
+        default:
+          description: Erro da solicitação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+    put:
+      operationId: switchObsScene
+      summary: Solicita a troca de cena no OBS
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObsSwitch' }
+      responses:
+        '200':
+          description: Estado atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsRemoteState' }
+        default:
+          description: Erro da solicitação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+  /overlays/sync:
+    post:
+      operationId: syncObsScenes
+      summary: Sincroniza cenas pelo agente pareado
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ObsReport' }
+      responses:
+        '200':
+          description: Estado atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ObsCommand' }
+        default:
+          description: Erro da solicitação
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
   /overlays/access:
     get:
       operationId: readObsOverlayAccess
@@ -1017,19 +1095,86 @@ components:
       scheme: bearer
       description: JWT Supabase ou credencial do OBS restrita ao canal pareado.
   schemas:
+    ObsDisplay:
+      type: object
+      additionalProperties: false
+      required: [source, showData]
+      properties:
+        source:
+          type: string
+          enum:
+            [
+              oculto,
+              comecando,
+              pausa,
+              encerrando,
+              fora-do-ar,
+              jornal,
+              idle,
+              stream-signal,
+              stream-signal-deck,
+              stream-signal-deck-random,
+              handcam,
+              handcam-gif,
+              cinema,
+              tarja-inferior
+            ]
+        showData: { type: boolean }
+    ObsSceneList:
+      type: array
+      maxItems: 200
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, name]
+        properties:
+          id: { type: string, format: uuid }
+          name: { type: string, minLength: 1, maxLength: 256 }
+    ObsRemoteState:
+      type: object
+      additionalProperties: false
+      required: [scenes, instanceId, activeId, targetId]
+      properties:
+        scenes: { $ref: '#/components/schemas/ObsSceneList' }
+        instanceId: { type: [string, 'null'], format: uuid }
+        activeId: { type: [string, 'null'], format: uuid }
+        targetId: { type: [string, 'null'], format: uuid }
+    ObsReport:
+      type: object
+      additionalProperties: false
+      required: [instanceId, scenes, activeId]
+      properties:
+        instanceId: { type: string, format: uuid }
+        scenes: { $ref: '#/components/schemas/ObsSceneList' }
+        activeId: { type: [string, 'null'], format: uuid }
+    ObsSwitch:
+      type: object
+      additionalProperties: false
+      required: [instanceId, targetId]
+      properties:
+        instanceId: { type: string, format: uuid }
+        targetId: { type: string, format: uuid }
+    ObsCommand:
+      type: object
+      additionalProperties: false
+      required: [targetId]
+      properties:
+        targetId: { type: [string, 'null'], format: uuid }
     ObsOverlayAccess:
       type: object
       additionalProperties: false
-      required: [key, channelId, editorial]
+      required: [key, channelId, editorial, display]
       properties:
+        display: { $ref: '#/components/schemas/ObsDisplay' }
         key: { type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{43}$' }
         channelId: { type: [string, 'null'], format: uuid }
         editorial: { type: boolean }
     ObsOverlaySource:
       type: object
       additionalProperties: false
-      required: [broadcasterId]
+      required: [broadcasterId, display]
       properties:
+        display: { $ref: '#/components/schemas/ObsDisplay' }
         broadcasterId: { type: [string, 'null'], format: uuid }
     ObsAgentCredentialRequest:
       type: object

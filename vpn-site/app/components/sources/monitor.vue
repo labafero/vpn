@@ -1,22 +1,17 @@
 <script setup lang="ts">
 import type { components, ClipSubmissionList } from '@vpn/contracts'
 import type { Database } from '@vpn/database'
-import { isObsLayout, obsLayouts } from '~/utils/obs-layouts'
+import { type ObsLayout, obsLayouts } from '~/utils/obs-layouts'
 import { fetchOpenverseGifs, type OpenverseGif } from '~/utils/openverse-gifs'
 
-definePageMeta({
-  path: '/overlays/:estilo',
-  layout: false,
-  validate: (route) => isObsLayout(route.params.estilo)
-})
-const route = useRoute()
+const props = defineProps<{ model: ObsLayout; dataMode: boolean }>()
+const model = computed(() => props.model)
 const supabase = useSupabaseClient<Database>()
 const articles = shallowRef<
   Pick<Database['public']['Tables']['posts']['Row'], 'id' | 'title' | 'cidade'>[]
 >([])
 const articleIndex = ref(0)
 const article = computed(() => articles.value[articleIndex.value])
-const model = computed(() => (isObsLayout(route.params.estilo) ? route.params.estilo : 'handcam'))
 useHead({
   title: () => `${obsLayouts[model.value].label} · VPN Sentry`,
   meta: [
@@ -70,7 +65,6 @@ const detection = computed(() => {
   if (!item) return undefined
   return { text: item.phrase, source: sourceLabels[item.source], time: formatTime(item.startMs) }
 })
-const dataMode = computed(() => route.query.dados === '1')
 const gif = shallowRef<OpenverseGif>()
 const gifPool = shallowRef<OpenverseGif[]>([])
 const failedGifs = new Set<string>()

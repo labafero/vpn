@@ -25,10 +25,7 @@ OBS com `--portable` ou use `portable_mode.txt` nesse caso. A DLL localiza
 
 ## Funcionamento
 
-As cenas Monitor usam a chave de leitura do feed do canal. As cenas News usam
-o identificador público da conta para buscar a configuração editorial. Cenas e
-coleções permanecem locais nesta versão; sua sincronização futura está no
-roadmap do produto.
+Adicione a Fonte VPN acima da captura do jogo. A página Overlays controla o que aparece na fonte sem trocar sua URL. Na aba Cenas do plugin, habilite a troca remota para disponibilizar nomes e IDs das cenas e a cena ativa na conta pareada. Use **Cenas do OBS** pelo celular para mudar a cena em programa. Desativar o controle ou trocar de coleção encerra a sincronização.
 
 Na aba **Gatilhos**, as frases do canal conectado podem ser criadas, editadas e
 ativadas ou desativadas. O worker faz as chamadas autenticadas ao Sentry e

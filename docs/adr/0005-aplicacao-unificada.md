@@ -13,11 +13,11 @@ Cada prefixo inclui seus descendentes e parâmetros dinâmicos.
 | Site / institucional                                                                    | substituído pelo índice do News em / | público, somente publicações                                |
 | News /[cidade]                                                                          | /cidades/[cidade]                    | público                                                     |
 | News /redacao incluindo base, cidades, valores e edição                                 | /news com os mesmos sufixos          | equipe conforme atribuição                                  |
-| News /overlay                                                                           | /overlays/[nome]                     | fonte OBS com token da conta e acesso editorial             |
+| News /overlay                                                                           | /overlays/fonte                      | fonte OBS com token da conta e acesso editorial             |
 | Monitor /, /clips, /conexao, /sessoes, /convites/aceitar, /agente/conectar              | prefixar /monitor                    | sessão e autorização do recurso, preservar convite no login |
 | News /redacao/transmissao                                                               | /transmissao                         | título e cidade, acesso editorial                           |
 | Monitor /overlays                                                                       | /overlays                            | configuração privada                                        |
-| Monitor /overlays/[estilo]                                                              | /overlays/[estilo]                   | fonte OBS com token da conta e canal selecionado            |
+| Monitor /overlays/fonte                                                                 | /overlays/fonte                      | fonte OBS com token da conta e canal selecionado            |
 | Login e callback duplicados                                                             | /entrar e /auth/callback do Site     | destino local validado                                      |
 | Site cadastro, termos, privacidade e /api/auth/return-target                            | manter caminhos                      | público                                                     |
 | Monitor /api/agent/config, /api/overlays/feed e /api/sentry/\*\*                        | manter caminhos no servidor do Site  | validar token e escopo no servidor                          |

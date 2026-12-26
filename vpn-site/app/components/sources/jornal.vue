@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col h-screen">
-    <div class="h-202.5 bg-green-500"></div>
-    <div class="flex flex-col h-67.5 overflow-hidden">
+    <div class="h-202.5"></div>
+    <div class="flex flex-col h-67.5 overflow-hidden bg-neutral-950 text-white">
       <OverlayTinker v-if="initialized" />
 
       <div class="w-full h-full border-t flex items-center px-5 gap-5 border-neutral-700">
@@ -42,7 +42,6 @@
 </template>
 
 <script lang="ts" setup>
-definePageMeta({ path: '/overlays/jornal', layout: 'overlay', colorMode: 'dark' })
 useHead({ title: 'Overlay Jornal' })
 
 const { init, initialized, broadcasterId, broadcastTitle, characterConfig } = useOverlayState()

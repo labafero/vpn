@@ -33,19 +33,6 @@ SAMPLE_RATE = 16000
 MAX_FRAMES = 48000
 MAX_PENDING_AUDIO_SECONDS = 300.0
 MAX_PENDING_AUDIO_BLOCKS = 32768
-MONITOR_OVERLAYS = (
-    ("Monitor · Handcam", "handcam"),
-    ("Monitor · Handcam GIF", "handcam-gif"),
-    ("Monitor · Cinema", "cinema"),
-    ("Monitor · Tarja inferior", "tarja-inferior"),
-)
-NEWS_OVERLAYS = (
-    ("News · Jornal", "jornal"),
-    ("News · Sinal da transmissão", "stream-signal"),
-    ("News · Sinal Deck", "stream-signal-deck"),
-    ("News · Sinal Deck aleatório", "stream-signal-deck-random"),
-    ("News · Idle", "idle"),
-)
 
 
 def _user_id(access_token: str) -> str:
@@ -73,16 +60,44 @@ def _load_overlay_presets(session):
     if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", key) or access.get("channelId") != session["channelId"]:
         emit_event("warning", message="Crie o token em Overlays e selecione este canal na aba Monitor.")
         return []
-    sources = MONITOR_OVERLAYS + (NEWS_OVERLAYS if access.get("editorial") else ())
-    return [
-        {
-            "name": name,
-            "url": f"{MONITOR_URL}/overlays/{slug}#{key}",
-            "width": 1920,
-            "height": 1080,
-        }
-        for name, slug in sources
-    ]
+    return [{"name": "Fonte VPN", "url": f"{MONITOR_URL}/overlays/fonte#{key}", "width": 1920, "height": 1080}]
+
+
+def scene_bridge(session, source, output):
+    """Only the paired agent can report the local list or receive a scene UUID."""
+    if not session or not session.get("agentToken"):
+        return 2
+    endpoint = f"{session['sentryApiUrl']}/overlays/sync"
+    instance = None
+
+    def exchange(report):
+        with open_vpn_request(
+            endpoint, session, on_refresh=save_session, method="POST",
+            data=json.dumps(report).encode("utf-8"), timeout=3,
+        ) as response:
+            return json.loads(response.read())
+
+    try:
+        for line in source:
+            try:
+                report = json.loads(line)
+                instance = report["instanceId"]
+                target = exchange(report).get("targetId")
+                if target not in {item["id"] for item in report["scenes"]}:
+                    target = None
+                result = {"targetId": target, "instanceId": instance}
+            except SessionExpiredError:
+                return 2
+            except (OSError, ValueError, KeyError, TypeError):
+                result = {"error": True}
+            print(json.dumps(result), file=output, flush=True)
+    finally:
+        if instance:
+            try:
+                exchange({"instanceId": instance, "activeId": None, "scenes": []})
+            except Exception:
+                pass
+    return 0
 
 
 def _session_from_disk():
@@ -451,7 +466,10 @@ def main() -> int:
     parser.add_argument("--phrase-text")
     parser.add_argument("--phrase-enabled", choices=("true", "false"))
     parser.add_argument("--revoke-session", action="store_true")
+    parser.add_argument("--scene-bridge", action="store_true")
     args = parser.parse_args()
+    if args.scene_bridge:
+        return scene_bridge(_session_from_disk(), sys.stdin, sys.stdout)
     if args.revoke_session:
         session = _session_from_disk()
         if not session or not session.get("agentToken"):

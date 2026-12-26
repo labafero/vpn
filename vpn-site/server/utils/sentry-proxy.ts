@@ -7,6 +7,8 @@ export function allowSentryRequest(
 ): boolean {
   const allowed: Record<string, string[]> = {
     me: ['GET'],
+    'overlays/display': ['PUT'],
+    'overlays/scenes': ['GET', 'PUT'],
     'overlays/access': ['GET', 'POST', 'PUT', 'DELETE'],
     'me/openai-credential': ['GET', 'POST', 'DELETE'],
     'provider-connections/twitch': ['GET', 'DELETE'],

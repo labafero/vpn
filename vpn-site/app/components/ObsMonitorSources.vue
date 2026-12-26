@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import type { components, MonitoringChannel } from '@vpn/contracts'
-import { obsLayouts } from '~/utils/obs-layouts'
+import { obsLayouts, type ObsLayout } from '~/utils/obs-layouts'
 import { fetchOpenverseGifs, type OpenverseGif } from '~/utils/openverse-gifs'
 
 const { data, status, error, refresh } = useFetch<MonitoringChannel[]>('/api/sentry/channels')
 const channels = computed(
   () => data.value?.filter((channel) => channel.connectionStatus === 'connected') || []
 )
-defineProps<{ access: components['schemas']['ObsOverlayAccess']; busy: boolean }>()
-defineEmits<{ select: [channelId: string | null] }>()
-const dataMode = ref(false)
+const props = defineProps<{ access: components['schemas']['ObsOverlayAccess']; busy: boolean }>()
+defineEmits<{ choose: [model: ObsLayout, data: boolean]; select: [channelId: string | null] }>()
+const dataMode = ref(props.access.display.showData)
 const previewGif = shallowRef<OpenverseGif>()
 onMounted(() => {
   void fetchOpenverseGifs()
@@ -63,16 +63,15 @@ onMounted(() => {
         Conectar Twitch
       </UButton>
     </div>
-    <div class="divide-y divide-default">
+    <div class="grid gap-3 lg:grid-cols-2">
       <ObsSource
         v-for="(item, model) in obsLayouts"
         :key="model"
         :label="item.label"
         :description="item.description"
-        :slug="model"
-        :credential="access.key"
-        :disabled="!access.channelId || busy"
-        :query="dataMode ? { dados: '1' } : undefined"
+        :selected="access.display.source === model && access.display.showData === dataMode"
+        :disabled="!access.channelId || busy || !access.key"
+        @choose="$emit('choose', model, dataMode)"
       >
         <ObsComposition
           :model="model"

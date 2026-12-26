@@ -26,6 +26,8 @@
 #include <QUrlQuery>
 #include <QTimer>
 #include <QUrl>
+#include <QUuid>
+#include <QElapsedTimer>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <algorithm>
@@ -175,13 +177,58 @@ public:
 
     auto *scenePage = new QWidget(tabs_);
     auto *sceneLayout = new QVBoxLayout(scenePage);
-    sceneLayout->addWidget(new QLabel("Overlay VPN", scenePage));
-    overlays_ = new QComboBox(scenePage);
-    overlays_->setEnabled(false);
-    sceneLayout->addWidget(overlays_);
-    addScene_ = new QPushButton("Adicionar cena ao OBS", scenePage);
+    addScene_ = new QPushButton("Adicionar Fonte VPN à cena atual", scenePage);
     addScene_->setEnabled(false);
     sceneLayout->addWidget(addScene_);
+    remote_ = new QCheckBox("Permitir troca de cenas pelo VPN", scenePage);
+    remote_->setEnabled(false);
+    sceneLayout->addWidget(remote_);
+    auto *notice = new QLabel("Ao ativar, os nomes e IDs das cenas e a cena ativa ficam disponíveis na sua conta VPN.", scenePage);
+    notice->setWordWrap(true);
+    sceneLayout->addWidget(notice);
+    remoteStatus_ = new QLabel("Controle remoto desligado.", scenePage);
+    remoteStatus_->setWordWrap(true);
+    sceneLayout->addWidget(remoteStatus_);
+    sceneBridge_ = new QProcess(this);
+    sceneTimer_ = new QTimer(this);
+    sceneTimer_->setInterval(1000);
+    connect(sceneTimer_, &QTimer::timeout, this, [this] { reportScenes(); });
+    connect(remote_, &QCheckBox::toggled, this, [this](bool enabled) {
+      if (!enabled) {
+        sceneTimer_->stop();
+        remoteStatus_->setText("Controle remoto desligado.");
+        if (sceneBridge_->state() != QProcess::NotRunning) {
+          remote_->setEnabled(false);
+          sceneBridge_->closeWriteChannel();
+        }
+        return;
+      }
+      sceneInstance_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+      scenePending_ = false;
+      remoteStatus_->setText("Conectando controle remoto…");
+      auto environment = QProcessEnvironment::systemEnvironment();
+      environment.insert("VPN_REMEMBER_SESSION", "1");
+      sceneBridge_->setProcessEnvironment(environment);
+      sceneBridge_->start(agentPython(), {"-X", "utf8", "-m", "vpn_obs_agent", "--scene-bridge"});
+    });
+    connect(sceneBridge_, &QProcess::started, this, [this] {
+      if (!remote_->isChecked()) return;
+      sceneTimer_->start();
+      reportScenes();
+    });
+    connect(sceneBridge_, &QProcess::readyReadStandardOutput, this, [this] { receiveSceneCommand(); });
+    connect(sceneBridge_, &QProcess::finished, this, [this](int, QProcess::ExitStatus) {
+      const bool unexpected = remote_->isChecked();
+      remote_->setChecked(false);
+      remote_->setEnabled(triggerSessionAvailable_);
+      if (unexpected) remoteStatus_->setText("Controle interrompido. Confira o pareamento.");
+    });
+    connect(sceneBridge_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
+      if (error == QProcess::FailedToStart) {
+        remote_->setChecked(false);
+        remoteStatus_->setText("Não foi possível iniciar o controle remoto.");
+      }
+    });
     sceneLayout->addStretch();
     tabs_->addTab(scenePage, "Cenas");
 
@@ -287,6 +334,15 @@ public:
   ~VpnDock() override
   {
     capturing_.store(false);
+    QObject::disconnect(sceneBridge_, nullptr, this, nullptr);
+    sceneTimer_->stop();
+    if (sceneBridge_->state() != QProcess::NotRunning) {
+      sceneBridge_->closeWriteChannel();
+      if (!sceneBridge_->waitForFinished(1500)) {
+        sceneBridge_->kill();
+        sceneBridge_->waitForFinished(1000);
+      }
+    }
     QObject::disconnect(process_, nullptr, this, nullptr);
     QObject::disconnect(phraseProcess_, nullptr, this, nullptr);
     if (flushTimer_) flushTimer_->stop();
@@ -310,6 +366,8 @@ public:
 
   void handleObsEvent(enum obs_frontend_event event)
   {
+    if (event == OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGING || event == OBS_FRONTEND_EVENT_EXIT)
+      remote_->setChecked(false);
     if (event == OBS_FRONTEND_EVENT_FINISHED_LOADING ||
         event == OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED ||
         event == OBS_FRONTEND_EVENT_SCENE_LIST_CHANGED) {
@@ -706,6 +764,7 @@ private:
   void disconnectVpn()
   {
     if (phraseCommandInFlight_) return;
+    remote_->setChecked(false);
     stopCapture();
     if (process_->state() != QProcess::NotRunning) {
       process_->closeWriteChannel();
@@ -725,8 +784,8 @@ private:
     connect_->setEnabled(true);
     capture_->setEnabled(false);
     disconnect_->setEnabled(false);
-    overlays_->clear();
-    overlays_->setEnabled(false);
+    sourceUrl_.clear();
+    remote_->setEnabled(false);
     addScene_->setEnabled(false);
     populateTriggerPhrases({});
     phraseStatus_->setText("Conecte a conta VPN para carregar as frases.");
@@ -771,14 +830,10 @@ private:
         connect_->setEnabled(false);
         status_->setText("Conta conectada. Escolha as fontes e habilite a detecção.");
         populateTriggerPhrases(event.value("triggerPhrases").toArray());
-        overlays_->clear();
-        for (const auto value : event.value("overlays").toArray()) {
-          const auto overlay = value.toObject();
-          overlays_->addItem(overlay.value("name").toString(), overlay.toVariantMap());
-        }
-        overlays_->setEnabled(overlays_->count() > 0);
-        addScene_->setEnabled(overlays_->count() > 0);
-        logActivity("account.paired", QString("Conta conectada; %1 overlays disponíveis.").arg(overlays_->count()));
+        sourceUrl_ = event.value("overlays").toArray().at(0).toObject().value("url").toString();
+        addScene_->setEnabled(!sourceUrl_.isEmpty());
+        remote_->setEnabled(true);
+        logActivity("account.paired", "Conta conectada.");
         syncAutoCapture();
       } else if (type == "active_phrases") {
         const auto count = event.value("phrases").toArray().size();
@@ -1112,31 +1167,88 @@ private:
     updateAudioStatus();
   }
 
-  void addOverlayScene()
+  void reportScenes()
   {
-    const auto value = overlays_->currentData().toMap();
-    const auto name = value.value("name").toString();
-    const auto url = value.value("url").toString();
-    if (name.isEmpty() || url.isEmpty()) return;
-    auto *settings = obs_data_create();
-    obs_data_set_string(settings, "url", url.toUtf8().constData());
-    obs_data_set_int(settings, "width", value.value("width", 1920).toInt());
-    obs_data_set_int(settings, "height", value.value("height", 1080).toInt());
-    obs_source_t *browser = obs_source_create("browser_source", name.toUtf8().constData(), settings, nullptr);
-    obs_data_release(settings);
-    if (!browser) {
-      status_->setText("A fonte Browser do OBS não está disponível.");
-      logActivity("overlay.failed", "A fonte Browser do OBS não está disponível.");
+    if (!remote_->isChecked() || sceneBridge_->state() != QProcess::Running || scenePending_) return;
+    obs_frontend_source_list list{};
+    obs_frontend_get_scenes(&list);
+    QJsonArray scenes;
+    for (size_t i = 0; i < list.sources.num; ++i) {
+      auto *source = list.sources.array[i];
+      scenes.append(QJsonObject{{"id", QString::fromUtf8(obs_source_get_uuid(source))},
+                                {"name", QString::fromUtf8(obs_source_get_name(source)).left(256)}});
+    }
+    obs_frontend_source_list_free(&list);
+    if (scenes.size() > 200) {
+      remote_->setChecked(false);
+      remoteStatus_->setText("O controle aceita até 200 cenas.");
       return;
     }
-    obs_scene_t *scene = obs_scene_create(name.toUtf8().constData());
-    if (scene) {
-      obs_scene_add(scene, browser);
-      obs_scene_release(scene);
-      status_->setText("Cena adicionada: " + name);
-      logActivity("overlay.scene_added", "Cena adicionada: " + name);
+    auto *active = obs_frontend_get_current_scene();
+    const QJsonValue activeId = active ? QJsonValue(QString::fromUtf8(obs_source_get_uuid(active))) : QJsonValue(QJsonValue::Null);
+    if (active) obs_source_release(active);
+    const QJsonObject state{{"instanceId", sceneInstance_}, {"scenes", scenes}, {"activeId", activeId}};
+    const auto line = QJsonDocument(state).toJson(QJsonDocument::Compact) + '\n';
+    sceneSent_.start();
+    scenePending_ = sceneBridge_->write(line) == line.size();
+  }
+
+  void receiveSceneCommand()
+  {
+    while (sceneBridge_->canReadLine()) {
+      const auto message = QJsonDocument::fromJson(sceneBridge_->readLine()).object();
+      scenePending_ = false;
+      if (!remote_->isChecked()) continue;
+      if (message.value("instanceId").toString() != sceneInstance_ || sceneSent_.elapsed() > 3500) {
+        remoteStatus_->setText("Sem confirmação do VPN. Reconectando…");
+        sceneInstance_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        continue;
+      }
+      remoteStatus_->setText("Controle remoto conectado.");
+      const QString target = message.value("targetId").toString();
+      if (target.isEmpty()) continue;
+      obs_frontend_source_list list{};
+      obs_frontend_get_scenes(&list);
+      for (size_t i = 0; i < list.sources.num; ++i) {
+        auto *source = list.sources.array[i];
+        if (QString::fromUtf8(obs_source_get_uuid(source)) == target) {
+          obs_frontend_set_current_scene(source);
+          break;
+        }
+      }
+      obs_frontend_source_list_free(&list);
     }
-    obs_source_release(browser);
+  }
+
+  void addOverlayScene()
+  {
+    if (sourceUrl_.isEmpty()) return;
+    auto *current = obs_frontend_get_current_scene();
+    if (!current) return;
+    auto *scene = obs_scene_from_source(current);
+    auto *settings = obs_data_create();
+    obs_data_set_string(settings, "url", sourceUrl_.toUtf8().constData());
+    obs_video_info info{};
+    const bool video = obs_get_video_info(&info);
+    obs_data_set_int(settings, "width", video ? info.base_width : 1920);
+    obs_data_set_int(settings, "height", video ? info.base_height : 1080);
+    obs_data_set_bool(settings, "vpn_managed", true);
+    auto *browser = obs_get_source_by_name("Fonte VPN");
+    auto *previous = browser ? obs_source_get_settings(browser) : nullptr;
+    const bool managed = previous && obs_data_get_bool(previous, "vpn_managed");
+    if (previous) obs_data_release(previous);
+    if (browser && (!managed || std::strcmp(obs_source_get_id(browser), "browser_source") != 0)) {
+      status_->setText("Já existe outra fonte chamada Fonte VPN.");
+    } else if (scene) {
+      if (browser) obs_source_update(browser, settings);
+      else browser = obs_source_create("browser_source", "Fonte VPN", settings, nullptr);
+      if (browser && (obs_scene_find_source(scene, "Fonte VPN") || obs_scene_add(scene, browser)))
+        status_->setText("Fonte VPN pronta na cena atual.");
+      else status_->setText("Não foi possível adicionar a Fonte VPN.");
+    }
+    if (browser) obs_source_release(browser);
+    obs_data_release(settings);
+    obs_source_release(current);
   }
 
   QLabel *status_{};
@@ -1155,7 +1267,14 @@ private:
   QLineEdit *editPhrase_{};
   QListWidget *sources_{};
   QListWidget *phraseList_{};
-  QComboBox *overlays_{};
+  QString sourceUrl_;
+  QCheckBox *remote_{};
+  QLabel *remoteStatus_{};
+  QProcess *sceneBridge_{};
+  QTimer *sceneTimer_{};
+  QString sceneInstance_;
+  QElapsedTimer sceneSent_;
+  bool scenePending_{};
   QTabWidget *tabs_{};
   QCheckBox *autoStream_{};
   QCheckBox *autoRecord_{};
