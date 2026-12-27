@@ -1217,6 +1217,7 @@ components:
       type: object
       additionalProperties: false
       properties:
+        characterName: { type: [string, 'null'] }
         channel: { $ref: '#/components/schemas/MonitoringChannel' }
         sessions: { $ref: '#/components/schemas/ObsSessionPage' }
         clips: { $ref: '#/components/schemas/ClipSubmissionList' }

@@ -23,7 +23,6 @@ useHead({
 type OverlayFeed = components['schemas']['ObsOverlayFeed']
 type Feed = Required<OverlayFeed>
 const feed = shallowRef<Feed>()
-const connection = ref<'pending' | 'error'>('pending')
 const status = ref('Conectando')
 const now = ref(0)
 const key = ref('')
@@ -31,39 +30,17 @@ const clock = computed(() => {
   if (now.value) return `${new Date(now.value).toISOString().slice(11, 19)} UTC`
   return undefined
 })
-const selected = computed(() => feed.value?.sessions.items.find((item) => !item.endedAt))
-const live = computed(() => Boolean(selected.value && feed.value?.channel.monitoringEnabled))
 const latestClip = computed(() => feed.value?.clips.items[0])
-const elapsed = computed(() => {
-  if (!live.value || !selected.value) return '—'
-  return formatTime(now.value - Date.parse(selected.value.startedAt))
-})
 function formatTime(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map((unit) => String(unit).padStart(2, '0'))
     .join(':')
 }
-const displayStatus = computed(() => {
-  if (!feed.value) return { label: status.value, tone: connection.value }
-  if (live.value) return { label: 'Ao vivo', tone: 'live' } as const
-  if (!feed.value.channel.monitoringEnabled)
-    return { label: 'Monitoramento pausado', tone: 'offline' } as const
-  if (feed.value.channel.subscriptionStatus === 'error')
-    return { label: 'Falha no monitoramento', tone: 'error' } as const
-  if (feed.value.channel.subscriptionStatus !== 'enabled')
-    return { label: 'Aguardando sinal', tone: 'pending' } as const
-  return { label: 'Fora do ar', tone: 'offline' } as const
-})
-const sourceLabels = {
-  local_whisper: 'Whisper local',
-  captions: 'Legendas Twitch',
-  openai: 'OpenAI'
-} as const
 const detection = computed(() => {
   const item = latestClip.value?.detections[0]
   if (!item) return undefined
-  return { text: item.phrase, source: sourceLabels[item.source], time: formatTime(item.startMs) }
+  return { text: item.phrase, time: formatTime(item.startMs) }
 })
 const gif = shallowRef<OpenverseGif>()
 const gifPool = shallowRef<OpenverseGif[]>([])
@@ -145,7 +122,6 @@ async function update() {
     feed.value = undefined
     records.value = {}
     const response = error as { statusCode?: number }
-    connection.value = 'error'
     status.value = response.statusCode === 401 ? 'Link inválido ou expirado' : 'Sinal indisponível'
   } finally {
     if (active) refresh = setTimeout(update, 15000)
@@ -192,7 +168,6 @@ async function loadMore(section: 'sessions' | 'clips') {
 onMounted(() => {
   key.value = window.location.hash.slice(1)
   if (!/^[A-Za-z0-9_-]{43}$/.test(key.value)) {
-    connection.value = 'error'
     status.value = 'Informe um link do OBS'
     return
   }
@@ -225,12 +200,9 @@ onUnmounted(() => {
   <main class="obs-stage">
     <ObsComposition
       :model="model"
-      :channel="feed?.channel.login || 'VPN Monitor'"
-      :status="displayStatus.label"
-      :tone="displayStatus.tone"
-      :title="live ? selected?.title || '' : ''"
-      :category="live ? selected?.category || '' : ''"
-      :elapsed="elapsed"
+      :channel="feed?.channel.login"
+      :character-name="feed?.characterName"
+      :status="feed ? undefined : status"
       :clock="clock"
       :clip="latestClip?.title || latestClip?.clipId"
       :detection="detection"

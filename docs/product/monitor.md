@@ -148,9 +148,11 @@ sinal no topo e as notícias e o último clipe no rodapé. Handcam GIF mantém a
 composição e substitui a moldura por um GIF pseudo-aleatório do Openverse,
 restringido a licenças CC0, domínio público e CC BY; o overlay mostra título,
 autoria, fonte e licença. Cinema distribui os painéis nas duas faixas. Tarja
-inferior concentra os dados no rodapé. Os quatro estilos mostram o estado da
-live, título, categoria, duração e o último clipe com a detecção disponível.
-As manchetes recentes do VPN News entram em rotação com a tag da cidade,
+inferior concentra os dados no rodapé. Os quatro estilos mostram o relógio e o nome
+do personagem da cidade configurada na transmissão. Sem personagem, o nome fica
+oculto. O login da Twitch aparece apenas à direita de “Último clipe”, quando
+há clipe. O painel mantém a detecção disponível. As manchetes recentes entram
+em rotação com os badges VPN News e cidade, nessa ordem,
 independentemente da cidade do canal. O endereço
 público do VPN News fica visível junto às manchetes. A opção Mostrar painel de dados abre,
 na mesma fonte, o painel de canal, consentimentos, gatilhos, sessões, clipes e

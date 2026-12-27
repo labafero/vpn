@@ -3,6 +3,7 @@ import { defineEventHandler, getHeader, getQuery } from 'h3'
 import { FoundationError, privateResponse } from '../../../utils/api-error'
 import { getClipIngestionService, getClipTriggerPhrases } from '../../../utils/clip-runtime'
 import { getMonitoringService } from '../../../utils/monitoring-runtime'
+import { getFoundationDatabase } from '../../../utils/private-database'
 import { requireObsKey } from '../../../utils/obs-overlay'
 
 export default defineEventHandler((event) =>
@@ -38,17 +39,27 @@ export default defineEventHandler((event) =>
       return page satisfies components['schemas']['ObsOverlayFeed']
     }
 
-    const [channels, sessionPage, clipPage, clipConsent, triggers] = await Promise.all([
-      monitor.listChannels(ownerId, false),
-      listSessions(),
-      listClips(),
-      intake.getConsent(ownerId, channelId),
-      getClipTriggerPhrases().list(ownerId, channelId)
-    ])
+    const sql = getFoundationDatabase()
+    const [channels, sessionPage, clipPage, clipConsent, triggers, [character]] = await Promise.all(
+      [
+        monitor.listChannels(ownerId, false),
+        listSessions(),
+        listClips(),
+        intake.getConsent(ownerId, channelId),
+        getClipTriggerPhrases().list(ownerId, channelId),
+        sql<{ character_name: string }[]>`
+        SELECT c.character_name
+        FROM public.broadcast_config b
+        JOIN public.character_config c ON c.user_id = b.user_id AND c.cidade = b.cidade
+        WHERE b.user_id = ${ownerId}
+      `
+      ]
+    )
     await requireObsKey(key, channelId)
     const channel = channels.find((channel) => channel.id === channelId)
     if (channel?.connectionStatus !== 'connected') throw new FoundationError(401)
     return {
+      characterName: character?.character_name.trim() || null,
       channel: channel as MonitoringChannel,
       sessions: sessionPage,
       clips: clipPage,

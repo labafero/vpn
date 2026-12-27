@@ -4,15 +4,12 @@ import type { OpenverseGif } from '~/utils/openverse-gifs'
 
 defineProps<{
   model: ObsLayout
-  channel: string
-  status: string
-  tone: 'live' | 'pending' | 'offline' | 'error'
-  title: string
-  category: string
-  elapsed: string
+  channel?: string
+  characterName?: string | null
+  status?: string
   clock?: string
   clip?: string
-  detection?: { text: string; source: string; time: string }
+  detection?: { text: string; time: string }
   article?: { title: string; cidade: string }
   gif?: OpenverseGif
 }>()
@@ -25,40 +22,23 @@ const newsDomain = useRequestURL().host
   <div
     class="composition"
     :class="model"
-    :data-tone="tone"
   >
     <div class="panels">
       <header class="signal">
         <div class="signal-label">
-          <span class="label">VPN Sentry</span>
-          <strong>{{ channel }}</strong>
+          <strong v-if="characterName">{{ characterName }}</strong>
+          <span
+            v-if="status"
+            class="label"
+          >
+            {{ status }}
+          </span>
           <span
             v-if="clock"
             class="time"
           >
             {{ clock }}
           </span>
-        </div>
-        <div class="signal-label">
-          <span class="status">{{ status }}</span>
-          <span
-            v-if="elapsed !== '—'"
-            class="time"
-          >
-            {{ elapsed }}
-          </span>
-        </div>
-        <div
-          v-if="title || category"
-          class="session"
-        >
-          <span
-            v-if="category"
-            class="label"
-          >
-            {{ category }}
-          </span>
-          <strong v-if="title">{{ title }}</strong>
         </div>
       </header>
       <div
@@ -112,19 +92,28 @@ const newsDomain = useRequestURL().host
           v-if="clip"
           class="telemetry"
         >
-          <span class="label">Último clipe</span>
+          <div class="clip-heading">
+            <span class="label">Último clipe</span>
+            <span
+              v-if="channel"
+              class="badge twitch"
+            >
+              @{{ channel }}
+            </span>
+          </div>
           <strong>{{ clip }}</strong>
           <span
             v-if="detection"
             class="detection"
           >
-            {{ detection.time }} · {{ detection.source }} · {{ detection.text }}
+            {{ detection.time }} · {{ detection.text }}
           </span>
         </div>
         <footer class="editorial">
           <span class="news-domain">{{ newsDomain }}</span>
           <template v-if="article">
-            <span class="city">{{ article.cidade }}</span>
+            <span class="badge">VPN News</span>
+            <span class="badge">{{ article.cidade }}</span>
             <strong class="news-title">{{ article.title }}</strong>
           </template>
         </footer>
@@ -138,7 +127,7 @@ const newsDomain = useRequestURL().host
   --surface: #18181b;
   --line: #3f3f46;
   --muted: #d4d4d8;
-  --state: #d4d4d8;
+
   position: relative;
   container-type: size;
   width: 100%;
@@ -147,15 +136,6 @@ const newsDomain = useRequestURL().host
   color: white;
   font-family: Inter, system-ui, sans-serif;
   pointer-events: none;
-}
-.composition[data-tone='live'] {
-  --state: #86efac;
-}
-.composition[data-tone='pending'] {
-  --state: #fcd34d;
-}
-.composition[data-tone='error'] {
-  --state: #fca5a5;
 }
 .signal,
 .deck {
@@ -169,12 +149,11 @@ const newsDomain = useRequestURL().host
   display: flex;
   align-items: stretch;
   height: min(135px, 12.5cqh);
-  border-top: 2px solid var(--state);
+  border-top: 2px solid var(--line);
   border-bottom: 1px solid var(--line);
   line-height: 1.15;
 }
 .signal-label,
-.session,
 .telemetry {
   display: flex;
   min-width: 0;
@@ -183,45 +162,28 @@ const newsDomain = useRequestURL().host
   gap: 0.25em;
   padding: 0.45em 1.2em;
 }
-.signal-label + .signal-label,
-.session {
-  border-left: 1px solid var(--line);
-}
-.session {
-  flex: 1;
-}
 .signal strong,
 .telemetry strong {
   font-size: 1.2em;
   line-height: 1.15;
 }
 .label,
-.status,
 .time,
 .detection,
-.city,
+.badge,
 .news-domain {
   font-family: ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
 }
-.label,
-.status {
+.label {
   font-size: 0.78em;
   letter-spacing: 0.07em;
   text-transform: uppercase;
 }
-.status {
-  color: var(--state);
-  white-space: nowrap;
-}
-.status::before {
-  display: inline-block;
-  width: 0.46em;
-  height: 0.46em;
-  margin-right: 0.65em;
-  background: currentColor;
-  vertical-align: 0.13em;
-  content: '';
+.clip-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
 }
 .label,
 .time,
@@ -270,7 +232,7 @@ const newsDomain = useRequestURL().host
   flex: none;
   white-space: nowrap;
 }
-.city {
+.badge {
   flex: 0 0 auto;
   max-width: 28%;
   overflow: hidden;
@@ -280,6 +242,11 @@ const newsDomain = useRequestURL().host
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
+}
+.badge.twitch {
+  color: var(--muted);
+  font-size: 0.7em;
+  text-transform: none;
 }
 .news-title {
   display: -webkit-box;
