@@ -1,3 +1,4 @@
+import { createDefaultPhrases } from '../server/utils/default-phrases'
 import { readFileSync, readdirSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import type postgres from 'postgres'
@@ -130,6 +131,53 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
     const phrases = createClipTriggerPhrasesService(
       createClipTriggerPhraseRepository(adapter(db) as unknown as postgres.Sql)
     )
+    await db.exec(
+      `RESET ROLE; INSERT INTO private.clip_trigger_phrases(channel_id,text,normalized_text) VALUES ('${channel}','Antiga','antiga')`
+    )
+    await db.exec(
+      readFileSync('supabase/migrations/20261227000100_default_trigger_phrases.sql', 'utf8')
+    )
+    await db.exec('SET ROLE vpn_sentry')
+    const defaults = createDefaultPhrases(adapter(db) as unknown as postgres.Sql)
+    const initial = await defaults.list()
+    expect(initial).toHaveLength(9)
+    expect((await phrases.list(owner, channel)).map((p) => p.text).sort()).toEqual(
+      initial.map((p) => p.text).sort()
+    )
+    const localPhrase = (await phrases.list(owner, channel)).find((p) => p.text === 'vpn')!
+    const global = initial.find((p) => p.text === 'vpn')!
+    await phrases.deactivate(owner, channel, localPhrase.id)
+    await defaults.update(global.id, { text: 'Nova VPN' })
+    expect(await phrases.list(owner, channel)).toContainEqual({
+      ...localPhrase,
+      text: 'Nova VPN',
+      version: 2,
+      enabled: false
+    })
+    await phrases.update(owner, channel, localPhrase.id, { text: 'Só minha' })
+    await defaults.update(global.id, { text: 'Outra VPN' })
+    await defaults.remove(global.id)
+    expect(await phrases.list(owner, channel)).toContainEqual({
+      ...localPhrase,
+      text: 'Só minha',
+      version: 3,
+      enabled: false
+    })
+    const personal = await phrases.create(owner, channel, { text: 'Pessoal' })
+    const hidden = await defaults.create({ text: 'Oculta' })
+    const copy = (await phrases.list(owner, channel)).find((p) => p.text === 'Oculta')!
+    await phrases.update(owner, channel, copy.id, { enabled: false })
+    await defaults.update(hidden.id, { text: 'Pessoal' })
+    await defaults.update(hidden.id, { text: 'Restaurada' })
+    expect((await phrases.list(owner, channel)).find((p) => p.text === 'Restaurada')?.enabled).toBe(
+      false
+    )
+    await defaults.remove(hidden.id)
+    const extra = await defaults.create({ text: 'PESSOAL?' })
+    expect(await phrases.list(owner, channel)).toHaveLength(10)
+    await defaults.update(extra.id, { enabled: false })
+    expect(await phrases.list(owner, channel)).toContainEqual(personal)
+    await expect(defaults.create({ text: 'pessoal' })).rejects.toMatchObject({ statusCode: 400 })
     const phrase = await phrases.create(owner, channel, { text: ' Você é um inútil! ' })
     expect(phrase).toMatchObject({ text: 'Você é um inútil!', version: 1, enabled: true })
     await expect(
@@ -153,6 +201,12 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
       INSERT INTO private.provider_credentials(connection_id,ciphertext,iv,tag,key_version,expires_at,validated_at,scopes)
         VALUES ('${unconfiguredConnection}','cipher','iv','tag','v1',now()+interval '1 hour',now(),ARRAY['channel:manage:clips']);
       SET ROLE vpn_sentry;`)
+    const inherited = await phrases.list(unconfiguredOwner, unconfiguredChannel)
+    expect(inherited).toHaveLength(9)
+    expect(inherited.find((p) => p.text === 'PESSOAL?')?.enabled).toBe(false)
+    for (const entry of await defaults.list()) await defaults.remove(entry.id)
+    expect(await phrases.list(unconfiguredOwner, unconfiguredChannel)).toHaveLength(0)
+    await phrases.deactivate(owner, channel, personal.id)
     const unconfiguredConsent = await repo.setScheduledConsent(
       unconfiguredOwner,
       unconfiguredChannel,

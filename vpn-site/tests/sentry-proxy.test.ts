@@ -183,3 +183,19 @@ test('reads account OBS access and protects channel selection', () => {
   expect(allowSentryRequest(path, 'PUT', origin, undefined, origin)).toBe(false)
   expect(allowSentryRequest(path, 'PUT', 'https://other.test', '1', origin)).toBe(false)
 })
+
+test('admin phrase writes require same-origin CSRF and valid item routes', () => {
+  const path = 'admin/trigger-phrases'
+  const item = path + '/00000000-0000-0000-0000-000000000001'
+  expect(allowSentryRequest(path, 'GET', undefined, undefined, origin)).toBe(true)
+  for (const [route, method] of [
+    [path, 'POST'],
+    [item, 'PATCH'],
+    [item, 'DELETE']
+  ] as const) {
+    expect(allowSentryRequest(route, method, origin, '1', origin)).toBe(true)
+    expect(allowSentryRequest(route, method, origin, undefined, origin)).toBe(false)
+    expect(allowSentryRequest(route, method, 'https://other.test', '1', origin)).toBe(false)
+  }
+  expect(allowSentryRequest(path + '/invalid', 'DELETE', origin, '1', origin)).toBe(false)
+})

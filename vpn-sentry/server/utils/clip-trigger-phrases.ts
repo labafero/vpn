@@ -27,6 +27,7 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
     if (role[0]?.role !== 'vpn_sentry') throw new FoundationError(503)
     return (await sql.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtextextended(${owner},0))`
+      await tx`SELECT pg_advisory_xact_lock_shared(810081)`
       return work(tx)
     })) as T
   }
@@ -37,6 +38,7 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
   async function wakeWaiting(tx: postgres.TransactionSql, channel: string) {
     await tx`UPDATE private.clip_submissions SET state='waiting_capacity',finished_at=NULL
       WHERE channel_id=${channel} AND state='needs_trigger_phrases'
+      AND EXISTS (SELECT FROM private.clip_trigger_phrases WHERE channel_id=${channel} AND enabled)
         AND ((capture_mode='manual' AND EXISTS (SELECT 1 FROM private.clip_processing_consents cc WHERE cc.channel_id=${channel} AND cc.manual_enabled AND cc.revoked_at IS NULL))
           OR (capture_mode='scheduled' AND EXISTS (SELECT 1 FROM private.clip_processing_consents cc WHERE cc.channel_id=${channel} AND cc.scheduled_enabled AND cc.scheduled_revoked_at IS NULL)))`
   }
@@ -68,7 +70,7 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
           if (!found[0]) throw new FoundationError(503)
           if (found[0].enabled) throw new FoundationError(400)
           const reenabled =
-            await tx`UPDATE private.clip_trigger_phrases SET text=${text},enabled=true,version=version+1,updated_at=now()
+            await tx`UPDATE private.clip_trigger_phrases SET text=${text},enabled=true,custom_enabled=true,custom_text=custom_text OR text<> ${text},version=version+1,updated_at=now()
           WHERE id=${found[0].id} RETURNING id,text,version,enabled`
           row = reenabled[0]
         }
@@ -82,6 +84,8 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
         let rows
         try {
           rows = await tx`UPDATE private.clip_trigger_phrases SET
+            custom_text=custom_text OR COALESCE(${input.text ?? null}<>text,false),
+            custom_enabled=custom_enabled OR ${input.enabled !== undefined},
             text=COALESCE(${input.text ?? null},text),
             normalized_text=COALESCE(${input.text ? normalizeClipPhrase(input.text) : null},normalized_text),
             version=version+CASE WHEN ${input.text ?? null}::text IS NULL THEN 0 ELSE 1 END,
@@ -92,7 +96,8 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
           throw error
         }
         if (!rows[0]) throw new FoundationError(404)
-        if (input.enabled) await wakeWaiting(tx, channel)
+        if (input.text) await tx`SELECT private.fill_default_phrases(${channel})`
+        if (input.enabled || input.text) await wakeWaiting(tx, channel)
         return {
           id: rows[0].id,
           text: rows[0].text,
@@ -103,46 +108,39 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
     deactivate: (owner, channel, phraseId) =>
       authorized(owner, async (tx) => {
         await requireOwner(tx, owner, channel)
-        const rows = await tx`UPDATE private.clip_trigger_phrases SET enabled=false,updated_at=now()
+        const rows =
+          await tx`UPDATE private.clip_trigger_phrases SET enabled=false,custom_enabled=true,updated_at=now()
         WHERE id=${phraseId} AND channel_id=${channel} RETURNING id`
         if (!rows[0]) throw new FoundationError(404)
       })
   }
 }
 
+const parseText = (input: unknown) => {
+  if (typeof input !== 'string' || input.trim().length < 1 || input.trim().length > 200)
+    throw new FoundationError(400)
+  const value = input.trim()
+  if (!normalizeClipPhrase(value)) throw new FoundationError(400)
+  return value
+}
+const strict = (body: unknown, allowed: string[]) => {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    Object.keys(body).some((key) => !allowed.includes(key))
+  )
+    throw new FoundationError(400)
+  return body as Record<string, unknown>
+}
 export function createClipTriggerPhrasesService(repository: ClipTriggerPhraseRepository) {
-  const parseText = (input: unknown) => {
-    if (typeof input !== 'string' || input.trim().length < 1 || input.trim().length > 200)
-      throw new FoundationError(400)
-    const value = input.trim()
-    if (!normalizeClipPhrase(value)) throw new FoundationError(400)
-    return value
-  }
-  const strict = (body: unknown, allowed: string[]) => {
-    if (
-      !body ||
-      typeof body !== 'object' ||
-      Array.isArray(body) ||
-      Object.keys(body).some((key) => !allowed.includes(key))
-    )
-      throw new FoundationError(400)
-    return body as Record<string, unknown>
-  }
   return {
     list: (owner: string, channel: string) => repository.list(owner, channel),
     create: (owner: string, channel: string, body: unknown) => {
-      const input = strict(body, ['text'])
-      return repository.create(owner, channel, parseText(input.text))
+      return repository.create(owner, channel, parsePhraseCreate(body))
     },
     update: (owner: string, channel: string, phraseId: string, body: unknown) => {
-      const input = strict(body, ['text', 'enabled'])
-      if (input.text === undefined && input.enabled === undefined) throw new FoundationError(400)
-      if (input.enabled !== undefined && typeof input.enabled !== 'boolean')
-        throw new FoundationError(400)
-      return repository.update(owner, channel, phraseId, {
-        ...(input.text === undefined ? {} : { text: parseText(input.text) }),
-        ...(input.enabled === undefined ? {} : { enabled: input.enabled as boolean })
-      })
+      return repository.update(owner, channel, phraseId, parsePhraseUpdate(body))
     },
     deactivate: (owner: string, channel: string, phraseId: string) =>
       repository.deactivate(owner, channel, phraseId)
@@ -151,3 +149,17 @@ export function createClipTriggerPhrasesService(repository: ClipTriggerPhraseRep
 
 export const getClipTriggerPhrasesService = () =>
   createClipTriggerPhrasesService(createClipTriggerPhraseRepository(getFoundationDatabase()))
+
+export function parsePhraseCreate(body: unknown) {
+  return parseText(strict(body, ['text']).text)
+}
+export function parsePhraseUpdate(body: unknown) {
+  const input = strict(body, ['text', 'enabled'])
+  if (input.text === undefined && input.enabled === undefined) throw new FoundationError(400)
+  if (input.enabled !== undefined && typeof input.enabled !== 'boolean')
+    throw new FoundationError(400)
+  return {
+    ...(input.text === undefined ? {} : { text: parseText(input.text) }),
+    ...(input.enabled === undefined ? {} : { enabled: input.enabled as boolean })
+  }
+}
