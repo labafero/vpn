@@ -44,7 +44,10 @@ onMounted(load)
       :description="message"
       role="alert"
     />
-    <UCard v-else class="text-default">
+    <UCard
+      v-else
+      class="text-default"
+    >
       <p
         v-if="!sessions.length"
         class="text-muted"
