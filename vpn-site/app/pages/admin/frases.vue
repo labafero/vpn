@@ -8,13 +8,10 @@ useHead({ title: 'Frases padrão' })
 
 <template>
   <div class="mx-auto w-full max-w-4xl space-y-6">
-    <header class="space-y-2">
-      <h1 class="text-2xl font-bold text-highlighted">Frases padrão</h1>
-      <p class="text-muted">
-        As alterações valem para todos os canais, inclusive os novos. Frases pessoais, edições e
-        escolhas de ativação de cada canal são preservadas.
-      </p>
-    </header>
+    <p class="text-muted">
+      As alterações valem para todos os canais, inclusive os novos. Frases pessoais, edições e
+      escolhas de ativação de cada canal são preservadas.
+    </p>
     <ClipTriggerPhrases
       defaults
       :channel-id="null"
