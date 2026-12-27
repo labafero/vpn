@@ -3,7 +3,6 @@ const brand = useRuntimeConfig().public.edition
 const open = ref(false)
 const client = useSupabaseClient()
 const route = useRoute()
-const { data: admin } = await useVpnAdmin()
 const links = computed(() =>
   [
     ['Portal', '/', 'newspaper'],
@@ -18,8 +17,8 @@ const links = computed(() =>
     ['Cidades', '/news/cidades', 'map-pin'],
     ['Valores', '/news/valores', 'chart-line'],
     ['Base', '/news/base', 'database'],
-    ['Equipe', '/admin', 'users'],
-    ...(admin.value ? [['Frases padrão', '/admin/frases', 'message-square-text']] : [])
+    ...(route.meta.isNewsOwner ? [['Equipe', '/news/equipe', 'users']] : []),
+    ...(route.meta.isVpnAdmin ? [['Frases padrão', '/admin/frases', 'message-square-text']] : [])
   ].map(([label, to, icon]) => ({
     label,
     to,

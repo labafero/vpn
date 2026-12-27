@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ layout: 'dashboard', middleware: 'accept-invite', colorMode: 'dark' })
+definePageMeta({ layout: 'dashboard', middleware: ['accept-invite', 'auth'], colorMode: 'dark' })
 const message = ref('Validando convite…')
 const inviteToken = ref('')
 const busy = ref(false)

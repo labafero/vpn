@@ -11,7 +11,12 @@ const navigate = vi.fn(
 vi.stubGlobal('defineNuxtRouteMiddleware', (handler: unknown) => handler)
 vi.stubGlobal('useSupabaseUser', () => ({ value: user }))
 vi.stubGlobal('useSupabaseClient', () => ({
-  from: () => ({ select: () => ({ limit: async () => ({ data: [] }) }) }),
+  from: () => ({
+    select: () => ({
+      eq: () => ({ maybeSingle: async () => ({ data: null }) }),
+      limit: async () => ({ data: [] })
+    })
+  }),
   auth: {
     getClaims: async () => {
       await ready
@@ -42,7 +47,7 @@ test('navigation waits for verified claims when reactive user is still empty aft
   ready = new Promise((resolve) => {
     release = resolve
   })
-  const pending = authMiddleware({ fullPath: '/news' } as never, {} as never)
+  const pending = authMiddleware({ meta: {}, fullPath: '/news' } as never, {} as never)
   release()
   expect(await pending).toBeUndefined()
 })
@@ -50,7 +55,10 @@ test('navigation waits for verified claims when reactive user is still empty aft
 test('anonymous requests return to central sign-in with their route and query', async () => {
   result = { data: { claims: null }, error: new Error('invalid session') }
   const url = String(
-    await authMiddleware({ fullPath: '/news/novo?cidade=vilavelha' } as never, {} as never)
+    await authMiddleware(
+      { meta: {}, fullPath: '/news/novo?cidade=vilavelha' } as never,
+      {} as never
+    )
   )
   const redirect = new URL(url)
 

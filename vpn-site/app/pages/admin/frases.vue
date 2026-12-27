@@ -1,8 +1,4 @@
 <script setup lang="ts">
-definePageMeta({ middleware: 'auth', layout: 'dashboard' })
-const { data: admin } = await useVpnAdmin()
-if (!admin.value)
-  throw createError({ statusCode: 403, statusMessage: 'Acesso reservado à administração VPN' })
 useHead({ title: 'Frases padrão' })
 </script>
 

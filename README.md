@@ -4,7 +4,7 @@ Monorepo do ecossistema VPN Roleplay.
 
 ## Projetos
 
-- `vpn-site` é o portal e reúne conta, redação em /news, Monitor em /monitor, equipe em /admin e cenas OBS.
+- `vpn-site` é o portal e reúne conta, redação em /news, Monitor em /monitor, equipe em /news/equipe, administração VPN em /admin e cenas OBS.
 - `vpn-sentry`: API Nitro privada, integrações e workers.
 - `packages/contracts`: contrato OpenAPI compartilhado.
 - `packages/database`: tipos gerados do Supabase.
