@@ -1,3 +1,4 @@
+import { parsePhraseCreate, parsePhraseUpdate, type PhraseUpdate } from './phrase-validation'
 import type postgres from 'postgres'
 import { FoundationError } from './api-error'
 import { getFoundationDatabase } from './private-database'
@@ -16,7 +17,7 @@ export type ClipTriggerPhraseRepository = {
     owner: string,
     channel: string,
     phraseId: string,
-    input: { text?: string; enabled?: boolean }
+    input: PhraseUpdate
   ): Promise<ClipTriggerPhrase>
   deactivate(owner: string, channel: string, phraseId: string): Promise<void>
 }
@@ -116,23 +117,6 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
   }
 }
 
-const parseText = (input: unknown) => {
-  if (typeof input !== 'string' || input.trim().length < 1 || input.trim().length > 200)
-    throw new FoundationError(400)
-  const value = input.trim()
-  if (!normalizeClipPhrase(value)) throw new FoundationError(400)
-  return value
-}
-const strict = (body: unknown, allowed: string[]) => {
-  if (
-    !body ||
-    typeof body !== 'object' ||
-    Array.isArray(body) ||
-    Object.keys(body).some((key) => !allowed.includes(key))
-  )
-    throw new FoundationError(400)
-  return body as Record<string, unknown>
-}
 export function createClipTriggerPhrasesService(repository: ClipTriggerPhraseRepository) {
   return {
     list: (owner: string, channel: string) => repository.list(owner, channel),
@@ -149,17 +133,3 @@ export function createClipTriggerPhrasesService(repository: ClipTriggerPhraseRep
 
 export const getClipTriggerPhrasesService = () =>
   createClipTriggerPhrasesService(createClipTriggerPhraseRepository(getFoundationDatabase()))
-
-export function parsePhraseCreate(body: unknown) {
-  return parseText(strict(body, ['text']).text)
-}
-export function parsePhraseUpdate(body: unknown) {
-  const input = strict(body, ['text', 'enabled'])
-  if (input.text === undefined && input.enabled === undefined) throw new FoundationError(400)
-  if (input.enabled !== undefined && typeof input.enabled !== 'boolean')
-    throw new FoundationError(400)
-  return {
-    ...(input.text === undefined ? {} : { text: parseText(input.text) }),
-    ...(input.enabled === undefined ? {} : { enabled: input.enabled as boolean })
-  }
-}

@@ -1,4 +1,5 @@
-import { createDefaultPhrases } from '../server/utils/default-phrases'
+import { createDefaultPhraseRepository } from '../server/utils/default-phrase-repository'
+import { createDefaultPhraseService } from '../server/utils/default-phrases'
 import { readFileSync, readdirSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import type postgres from 'postgres'
@@ -138,7 +139,9 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
       readFileSync('supabase/migrations/20261227000100_default_trigger_phrases.sql', 'utf8')
     )
     await db.exec('SET ROLE vpn_sentry')
-    const defaults = createDefaultPhrases(adapter(db) as unknown as postgres.Sql)
+    const defaults = createDefaultPhraseService(
+      createDefaultPhraseRepository(adapter(db) as unknown as postgres.Sql)
+    )
     const initial = await defaults.list()
     expect(initial).toHaveLength(9)
     expect((await phrases.list(owner, channel)).map((p) => p.text).sort()).toEqual(

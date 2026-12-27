@@ -1,3 +1,6 @@
+import { createDefaultPhraseService } from './default-phrases'
+import { createDefaultPhraseRepository } from './default-phrase-repository'
+import { getFoundationDatabase } from './private-database'
 import { createClipIngestionService } from './clip-ingestion'
 import { getClipRepository } from './clip-repository'
 import { createTwitchClipsGateway } from './twitch-clips'
@@ -80,4 +83,8 @@ export function getClipProcessingService() {
 
 export function getClipManualRetry() {
   return createClipManualRetryService(getClipProcessingRepository())
+}
+
+export function getDefaultPhraseService() {
+  return createDefaultPhraseService(createDefaultPhraseRepository(getFoundationDatabase()))
 }

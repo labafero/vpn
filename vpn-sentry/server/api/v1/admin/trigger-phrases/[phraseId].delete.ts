@@ -1,11 +1,13 @@
-import { setResponseStatus, defineEventHandler } from 'h3'
+import { getDefaultPhraseService } from '../../../../utils/clip-runtime'
+import { setResponseStatus, defineEventHandler, getRouterParam } from 'h3'
 import { privateResponse } from '../../../../utils/api-error'
-import { defaultPhraseId, requirePhraseAdmin } from '../../../../utils/default-phrases'
+import { requireMonitoringUuid } from '../../../../utils/monitoring-validation'
+import { requirePhraseAdmin } from '../../../../utils/phrase-admin'
 
 export default defineEventHandler((event) =>
   privateResponse(event, async () => {
-    const phrases = await requirePhraseAdmin(event)
-    await phrases.remove(defaultPhraseId(event))
+    await requirePhraseAdmin(event)
+    await getDefaultPhraseService().remove(requireMonitoringUuid(getRouterParam(event, 'phraseId')))
     setResponseStatus(event, 204)
     return null
   })
