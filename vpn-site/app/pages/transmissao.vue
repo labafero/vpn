@@ -36,41 +36,43 @@ const cidadeOptions = computed(() => [
 </script>
 
 <template>
-  <main class="mx-auto w-full max-w-4xl">
-    <UCard>
-      <UForm
-        :state="{ title, cidade }"
-        class="space-y-4"
-        @submit="handleSave"
-      >
-        <UFormField
-          label="Título"
-          required
+  <DashboardPage title="Transmissão">
+    <main class="mx-auto w-full max-w-4xl">
+      <UCard>
+        <UForm
+          :state="{ title, cidade }"
+          class="space-y-4"
+          @submit="handleSave"
         >
-          <UInput
-            v-model="title"
+          <UFormField
+            label="Título"
             required
-            class="w-full"
-          />
-        </UFormField>
+          >
+            <UInput
+              v-model="title"
+              required
+              class="w-full"
+            />
+          </UFormField>
 
-        <UFormField label="Cidade">
-          <USelect
-            v-model="cidade"
-            :items="cidadeOptions"
-            value-key="value"
-            label-key="label"
-            class="w-full"
-          />
-        </UFormField>
-        <UButton
-          type="submit"
-          :loading="saving"
-          :disabled="saving"
-        >
-          Salvar
-        </UButton>
-      </UForm>
-    </UCard>
-  </main>
+          <UFormField label="Cidade">
+            <USelect
+              v-model="cidade"
+              :items="cidadeOptions"
+              value-key="value"
+              label-key="label"
+              class="w-full"
+            />
+          </UFormField>
+          <UButton
+            type="submit"
+            :loading="saving"
+            :disabled="saving"
+          >
+            Salvar
+          </UButton>
+        </UForm>
+      </UCard>
+    </main>
+  </DashboardPage>
 </template>

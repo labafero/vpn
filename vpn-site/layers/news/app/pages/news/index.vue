@@ -94,74 +94,68 @@ const stats = computed(() => {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar title="Redação">
-        <template #right>
-          <UButton to="/news/novo">Novo Post</UButton>
-        </template>
-      </UDashboardNavbar>
+  <DashboardPage title="Redação">
+    <template #right>
+      <UButton to="/news/novo">Novo Post</UButton>
     </template>
 
-    <template #body>
-      <div class="space-y-6">
-        <div class="flex justify-end">
-          <USelect
-            v-model="filterCidade"
-            :items="cidadeOptions"
-            value-key="value"
-            label-key="label"
-            class="w-full sm:w-52"
-          />
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <UCard
-            v-for="stat in stats"
-            :key="stat.label"
-          >
-            <div class="flex items-center gap-3">
-              <UIcon
-                :name="stat.icon"
-                class="text-2xl"
-              />
-              <div>
-                <div class="text-sm text-muted">{{ stat.label }}</div>
-                <div class="text-xl font-bold">{{ stat.value }}</div>
-              </div>
-            </div>
-          </UCard>
-        </div>
-
-        <p
-          v-if="loading"
-          class="text-gray-500"
-        >
-          Carregando...
-        </p>
-
-        <p
-          v-else-if="posts.length === 0"
-          class="text-gray-500"
-        >
-          Nenhuma publicação encontrada.
-        </p>
-
-        <div
-          v-else
-          class="grid grid-cols-1 sm:grid-cols-2 gap-3"
-        >
-          <UBlogPost
-            v-for="post in posts"
-            :key="post.id"
-            orientation="vertical"
-            :image="post.cover_url"
-            :description="post.title"
-            :to="`/news/${post.id}/editar`"
-            :ui="{ description: 'line-clamp-1' }"
-          />
-        </div>
+    <div class="space-y-6">
+      <div class="flex justify-end">
+        <USelect
+          v-model="filterCidade"
+          :items="cidadeOptions"
+          value-key="value"
+          label-key="label"
+          class="w-full sm:w-52"
+        />
       </div>
-    </template>
-  </UDashboardPanel>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <UCard
+          v-for="stat in stats"
+          :key="stat.label"
+        >
+          <div class="flex items-center gap-3">
+            <UIcon
+              :name="stat.icon"
+              class="text-2xl"
+            />
+            <div>
+              <div class="text-sm text-muted">{{ stat.label }}</div>
+              <div class="text-xl font-bold">{{ stat.value }}</div>
+            </div>
+          </div>
+        </UCard>
+      </div>
+
+      <p
+        v-if="loading"
+        class="text-gray-500"
+      >
+        Carregando...
+      </p>
+
+      <p
+        v-else-if="posts.length === 0"
+        class="text-gray-500"
+      >
+        Nenhuma publicação encontrada.
+      </p>
+
+      <div
+        v-else
+        class="grid grid-cols-1 sm:grid-cols-2 gap-3"
+      >
+        <UBlogPost
+          v-for="post in posts"
+          :key="post.id"
+          orientation="vertical"
+          :image="post.cover_url"
+          :description="post.title"
+          :to="`/news/${post.id}/editar`"
+          :ui="{ description: 'line-clamp-1' }"
+        />
+      </div>
+    </div>
+  </DashboardPage>
 </template>

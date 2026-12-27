@@ -314,26 +314,22 @@ async function removeOpenAiKey() {
 </script>
 
 <template>
-  <main class="min-h-screen bg-neutral-950 px-4 py-8 text-white sm:px-6 sm:py-12">
-    <div class="mx-auto max-w-3xl space-y-6">
-      <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="space-y-2">
-          <p class="text-sm uppercase tracking-[0.3em] text-primary">VPN Monitor</p>
-          <h1 class="text-3xl font-semibold sm:text-4xl">Seus clips</h1>
-          <p class="max-w-2xl text-neutral-300">
-            Acompanhe seus clips, ajuste frases-gatilho e controle as configurações da análise e da
-            captura do seu canal.
-          </p>
-        </div>
-        <UButton
-          color="neutral"
-          variant="outline"
-          :disabled="loading"
-          @click="() => refresh()"
-        >
-          Atualizar
-        </UButton>
-      </header>
+  <DashboardPage title="Seus clips">
+    <template #right>
+      <UButton
+        color="neutral"
+        variant="outline"
+        :disabled="loading"
+        @click="() => refresh()"
+      >
+        Atualizar
+      </UButton>
+    </template>
+    <div class="mx-auto w-full max-w-3xl min-w-0 space-y-6">
+      <p class="max-w-2xl text-muted">
+        Acompanhe seus clips, ajuste frases-gatilho e controle as configurações da análise e da
+        captura do seu canal.
+      </p>
 
       <UAlert
         v-if="notice"
@@ -707,5 +703,5 @@ async function removeOpenAiKey() {
         </template>
       </UTabs>
     </div>
-  </main>
+  </DashboardPage>
 </template>

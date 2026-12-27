@@ -116,143 +116,145 @@ async function choose(source: Display['source'], showData = false) {
 </script>
 
 <template>
-  <main class="mx-auto w-full max-w-4xl">
-    <UTabs
-      :items="tabs"
-      :unmount-on-hide="true"
-    >
-      <template #obs><ObsRemoteScenes /></template>
-      <template #source>
-        <div class="space-y-4 pt-3">
-          <p
-            v-if="status === 'pending'"
-            role="status"
-          >
-            Carregando fonte…
-          </p>
-          <UButton
-            v-else-if="error"
-            @click="refresh()"
-          >
-            Recarregar fonte
-          </UButton>
-          <template v-else-if="access">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div role="status">
-                <p class="text-xs text-muted">Fonte VPN</p>
-                <p class="text-lg font-semibold">{{ labels[access.display.source] }}</p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <UButton
-                  v-if="!access.key"
-                  :loading="busy"
-                  @click="manage('POST')"
-                >
-                  Criar token
-                </UButton>
-                <template v-else>
-                  <UButton
-                    v-if="access.display.source !== 'oculto'"
-                    :disabled="busy"
-                    variant="outline"
-                    icon="i-lucide-eye-off"
-                    @click="choose('oculto')"
-                  >
-                    Ocultar
-                  </UButton>
-                  <UButton
-                    icon="i-lucide-copy"
-                    :disabled="busy"
-                    @click="copy"
-                  >
-                    Copiar URL
-                  </UButton>
-                  <UDropdownMenu
-                    :items="[
-                      { label: 'Abrir fonte', to: url, external: true, target: '_blank' },
-                      { label: 'Substituir token', onSelect: () => manage('POST') },
-                      { label: 'Revogar token', color: 'error', onSelect: () => manage('DELETE') }
-                    ]"
-                  >
-                    <UButton
-                      variant="ghost"
-                      :disabled="busy"
-                      icon="i-lucide-ellipsis"
-                      aria-label="Opções da fonte"
-                    />
-                  </UDropdownMenu>
-                </template>
-              </div>
-            </div>
-            <UInput
-              v-if="manual"
-              :model-value="url"
-              readonly
-              aria-label="URL da fonte"
-              class="w-full"
-            />
-            <p class="text-sm text-muted">
-              Adicione a URL uma vez como Fonte de Navegador acima do jogo. Toque em uma opção para
-              exibi-la. Mantenha o link em segredo, pois ele permite ler o canal selecionado.
-            </p>
-            <UTabs
-              :items="groups"
-              variant="link"
+  <DashboardPage title="Overlays">
+    <main class="mx-auto w-full max-w-4xl">
+      <UTabs
+        :items="tabs"
+        :unmount-on-hide="true"
+      >
+        <template #obs><ObsRemoteScenes /></template>
+        <template #source>
+          <div class="space-y-4 pt-3">
+            <p
+              v-if="status === 'pending'"
+              role="status"
             >
-              <template #scenes>
-                <div class="grid gap-3 py-3 sm:grid-cols-2">
-                  <ObsSource
-                    v-for="scene in obsScenes"
-                    :key="scene.slug"
-                    :label="scene.label"
-                    :selected="access.display.source === scene.slug"
-                    :disabled="busy || !access.key"
-                    @choose="choose(scene.slug)"
+              Carregando fonte…
+            </p>
+            <UButton
+              v-else-if="error"
+              @click="refresh()"
+            >
+              Recarregar fonte
+            </UButton>
+            <template v-else-if="access">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div role="status">
+                  <p class="text-xs text-muted">Fonte VPN</p>
+                  <p class="text-lg font-semibold">{{ labels[access.display.source] }}</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <UButton
+                    v-if="!access.key"
+                    :loading="busy"
+                    @click="manage('POST')"
                   >
-                    <ObsSceneArt
-                      :scene="scene"
-                      class="preview"
+                    Criar token
+                  </UButton>
+                  <template v-else>
+                    <UButton
+                      v-if="access.display.source !== 'oculto'"
+                      :disabled="busy"
+                      variant="outline"
+                      icon="i-lucide-eye-off"
+                      @click="choose('oculto')"
+                    >
+                      Ocultar
+                    </UButton>
+                    <UButton
+                      icon="i-lucide-copy"
+                      :disabled="busy"
+                      @click="copy"
+                    >
+                      Copiar URL
+                    </UButton>
+                    <UDropdownMenu
+                      :items="[
+                        { label: 'Abrir fonte', to: url, external: true, target: '_blank' },
+                        { label: 'Substituir token', onSelect: () => manage('POST') },
+                        { label: 'Revogar token', color: 'error', onSelect: () => manage('DELETE') }
+                      ]"
+                    >
+                      <UButton
+                        variant="ghost"
+                        :disabled="busy"
+                        icon="i-lucide-ellipsis"
+                        aria-label="Opções da fonte"
+                      />
+                    </UDropdownMenu>
+                  </template>
+                </div>
+              </div>
+              <UInput
+                v-if="manual"
+                :model-value="url"
+                readonly
+                aria-label="URL da fonte"
+                class="w-full"
+              />
+              <p class="text-sm text-muted">
+                Adicione a URL uma vez como Fonte de Navegador acima do jogo. Toque em uma opção
+                para exibi-la. Mantenha o link em segredo, pois ele permite ler o canal selecionado.
+              </p>
+              <UTabs
+                :items="groups"
+                variant="link"
+              >
+                <template #scenes>
+                  <div class="grid gap-3 py-3 sm:grid-cols-2">
+                    <ObsSource
+                      v-for="scene in obsScenes"
+                      :key="scene.slug"
+                      :label="scene.label"
+                      :selected="access.display.source === scene.slug"
+                      :disabled="busy || !access.key"
+                      @choose="choose(scene.slug)"
+                    >
+                      <ObsSceneArt
+                        :scene="scene"
+                        class="preview"
+                      />
+                    </ObsSource>
+                  </div>
+                </template>
+                <template #news>
+                  <p
+                    v-if="!access.editorial"
+                    class="py-3 text-muted"
+                  >
+                    {{
+                      access.key
+                        ? 'Acesso exclusivo da equipe da redação.'
+                        : 'Crie o token para consultar o acesso editorial.'
+                    }}
+                  </p>
+                  <div
+                    v-else
+                    class="grid gap-3 py-3 sm:grid-cols-2"
+                  >
+                    <ObsSource
+                      v-for="[slug, label] in news"
+                      :key="slug"
+                      :label="label"
+                      :selected="access.display.source === slug"
+                      :disabled="busy || !access.key"
+                      @choose="choose(slug)"
                     />
-                  </ObsSource>
-                </div>
-              </template>
-              <template #news>
-                <p
-                  v-if="!access.editorial"
-                  class="py-3 text-muted"
-                >
-                  {{
-                    access.key
-                      ? 'Acesso exclusivo da equipe da redação.'
-                      : 'Crie o token para consultar o acesso editorial.'
-                  }}
-                </p>
-                <div
-                  v-else
-                  class="grid gap-3 py-3 sm:grid-cols-2"
-                >
-                  <ObsSource
-                    v-for="[slug, label] in news"
-                    :key="slug"
-                    :label="label"
-                    :selected="access.display.source === slug"
-                    :disabled="busy || !access.key"
-                    @choose="choose(slug)"
+                  </div>
+                </template>
+                <template #monitor>
+                  <ObsMonitorSources
+                    :access="access"
+                    :busy="busy"
+                    @select="manage('PUT', $event)"
+                    @choose="choose"
                   />
-                </div>
-              </template>
-              <template #monitor>
-                <ObsMonitorSources
-                  :access="access"
-                  :busy="busy"
-                  @select="manage('PUT', $event)"
-                  @choose="choose"
-                />
-              </template>
-            </UTabs>
-          </template>
-        </div>
-      </template>
-    </UTabs>
-  </main>
+                </template>
+              </UTabs>
+            </template>
+          </div>
+        </template>
+      </UTabs>
+    </main>
+  </DashboardPage>
 </template>

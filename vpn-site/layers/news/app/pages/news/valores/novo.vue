@@ -12,10 +12,7 @@ function saved(selection: { cidade: string; itemId: number }) {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header><UDashboardNavbar title="Registrar valor" /></template>
-    <template #body>
-      <div class="min-w-0"><MarketValueWizard @saved="saved" /></div>
-    </template>
-  </UDashboardPanel>
+  <DashboardPage title="Registrar valor">
+    <div class="min-w-0"><MarketValueWizard @saved="saved" /></div>
+  </DashboardPage>
 </template>

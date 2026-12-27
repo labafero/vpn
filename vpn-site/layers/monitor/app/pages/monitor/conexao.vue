@@ -107,11 +107,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="min-h-screen bg-default p-4 sm:p-6 text-default">
-    <div class="mx-auto max-w-2xl min-w-0 space-y-6 py-4 sm:py-10">
-      <header class="flex flex-wrap items-start gap-3">
-        <h1 class="text-2xl font-semibold wrap-anywhere sm:text-3xl">Conexão Twitch</h1>
-      </header>
+  <DashboardPage title="Conexão Twitch">
+    <div class="mx-auto w-full max-w-2xl min-w-0 space-y-6">
       <UAlert
         v-if="declined"
         color="warning"
@@ -248,5 +245,5 @@ onMounted(async () => {
         </UButton>
       </UCard>
     </div>
-  </main>
+  </DashboardPage>
 </template>

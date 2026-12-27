@@ -53,22 +53,21 @@ onMounted(load)
 </script>
 
 <template>
-  <main class="min-h-screen bg-default p-4 sm:p-6 text-default">
-    <div class="mx-auto max-w-3xl min-w-0 space-y-6 py-4 sm:py-10">
+  <DashboardPage :title="session?.title || 'Transmissão Twitch'">
+    <template #right>
       <NuxtLink
         to="/monitor"
         class="underline"
       >
         ← Voltar à central
       </NuxtLink>
+    </template>
+    <div class="mx-auto w-full max-w-3xl min-w-0 space-y-6">
       <div
         v-if="session"
         class="space-y-5"
       >
         <header>
-          <h1 class="text-2xl font-semibold wrap-anywhere sm:text-3xl">
-            {{ session.title || 'Transmissão Twitch' }}
-          </h1>
           <p>
             {{ session.category || 'Categoria não informada' }} · Iniciada em
             {{ new Date(session.startedAt).toLocaleString('pt-BR') }}
@@ -172,5 +171,5 @@ onMounted(load)
         role="alert"
       />
     </div>
-  </main>
+  </DashboardPage>
 </template>

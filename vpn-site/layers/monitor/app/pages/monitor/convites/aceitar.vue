@@ -36,9 +36,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="flex min-h-screen items-center justify-center bg-default p-4 sm:p-6 text-default">
-    <UCard class="max-w-lg">
-      <h1 class="mb-3 text-2xl font-semibold">Convite para uma sessão privada</h1>
+  <DashboardPage title="Convite para uma sessão privada">
+    <UCard class="mx-auto w-full max-w-lg">
       <p role="status">{{ message }}</p>
       <UButton
         v-if="inviteToken"
@@ -49,5 +48,5 @@ onMounted(async () => {
         Tentar novamente
       </UButton>
     </UCard>
-  </main>
+  </DashboardPage>
 </template>

@@ -28,74 +28,67 @@ async function change(remove?: { user_id: string; city: string }) {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar title="Equipe">
-        <template #leading><UDashboardSidebarCollapse /></template>
-      </UDashboardNavbar>
-    </template>
-    <template #body>
-      <div class="mx-auto w-full max-w-4xl space-y-6">
-        <UPageCard
-          title="Delegar acesso"
-          description="Cada conta começa como cidadão. Use o UUID da conta no Supabase Auth."
+  <DashboardPage title="Equipe">
+    <div class="mx-auto w-full max-w-4xl space-y-6">
+      <UPageCard
+        title="Delegar acesso"
+        description="Cada conta começa como cidadão. Use o UUID da conta no Supabase Auth."
+      >
+        <form
+          class="flex flex-wrap items-end gap-3"
+          @submit.prevent="change()"
         >
-          <form
-            class="flex flex-wrap items-end gap-3"
-            @submit.prevent="change()"
-          >
-            <UFormField label="Conta">
-              <UInput
-                v-model="user"
-                required
-                placeholder="UUID"
-              />
-            </UFormField>
-            <UFormField label="Cidade">
-              <USelect
-                v-model="city"
-                :items="cities?.map((c) => c.slug)"
-              />
-            </UFormField>
-            <UFormField label="Função">
-              <USelect
-                v-model="role"
-                :items="[
-                  { label: 'Repórter', value: 'reporter' },
-                  { label: 'Editor', value: 'editor' }
-                ]"
-              />
-            </UFormField>
-            <UButton
-              type="submit"
-              :disabled="!city"
-            >
-              Delegar
-            </UButton>
-          </form>
-        </UPageCard>
-        <UEmpty
-          v-if="!team?.length"
-          title="Nenhuma delegação"
-        />
-        <div
-          v-for="row in team"
-          :key="row.city + row.user_id"
-          class="flex flex-wrap items-center justify-between gap-3 border-b border-default pb-4"
-        >
-          <div>
-            <strong>{{ row.city }} · {{ row.role === 'editor' ? 'Editor' : 'Repórter' }}</strong>
-            <p class="break-all text-sm text-muted">{{ row.user_id }}</p>
-          </div>
+          <UFormField label="Conta">
+            <UInput
+              v-model="user"
+              required
+              placeholder="UUID"
+            />
+          </UFormField>
+          <UFormField label="Cidade">
+            <USelect
+              v-model="city"
+              :items="cities?.map((c) => c.slug)"
+            />
+          </UFormField>
+          <UFormField label="Função">
+            <USelect
+              v-model="role"
+              :items="[
+                { label: 'Repórter', value: 'reporter' },
+                { label: 'Editor', value: 'editor' }
+              ]"
+            />
+          </UFormField>
           <UButton
-            color="error"
-            variant="soft"
-            @click="change(row)"
+            type="submit"
+            :disabled="!city"
           >
-            Revogar
+            Delegar
           </UButton>
+        </form>
+      </UPageCard>
+      <UEmpty
+        v-if="!team?.length"
+        title="Nenhuma delegação"
+      />
+      <div
+        v-for="row in team"
+        :key="row.city + row.user_id"
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-default pb-4"
+      >
+        <div>
+          <strong>{{ row.city }} · {{ row.role === 'editor' ? 'Editor' : 'Repórter' }}</strong>
+          <p class="break-all text-sm text-muted">{{ row.user_id }}</p>
         </div>
+        <UButton
+          color="error"
+          variant="soft"
+          @click="change(row)"
+        >
+          Revogar
+        </UButton>
       </div>
-    </template>
-  </UDashboardPanel>
+    </div>
+  </DashboardPage>
 </template>
