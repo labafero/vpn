@@ -22,16 +22,16 @@ const DEVELOPMENT_URLS: VpnAppUrls = {
 
 const PRODUCTION_URLS: VpnAppUrls = {
   site: 'https://vpn.labafero.com',
-  news: 'https://vpn-news.labafero.com',
-  monitor: 'https://vpn-monitor.labafero.com'
+  news: 'https://vpn.labafero.com/news',
+  monitor: 'https://vpn.labafero.com/monitor'
 }
 
-function validateAppOrigin(app: VpnAppId, value: string, environment: string): string {
+function validateAppUrl(app: VpnAppId, value: string, environment: string): string {
   let url: URL
   try {
     url = new URL(value)
   } catch {
-    throw new Error(`${app} must be an HTTP(S) origin.`)
+    throw new Error(`${app} must be an HTTP(S) URL.`)
   }
 
   const localHttp =
@@ -39,14 +39,13 @@ function validateAppOrigin(app: VpnAppId, value: string, environment: string): s
     url.protocol === 'http:' &&
     ['127.0.0.1', 'localhost'].includes(url.hostname)
   const secureHttp = url.protocol === 'https:'
-  const isOriginOnly =
-    url.pathname === '/' && !url.search && !url.hash && !url.username && !url.password
+  const isSafeUrl = !url.search && !url.hash && !url.username && !url.password
 
-  if ((!secureHttp && !localHttp) || !isOriginOnly) {
-    throw new Error(`${app} must be an HTTP(S) origin.`)
+  if ((!secureHttp && !localHttp) || !isSafeUrl) {
+    throw new Error(`${app} must be an HTTP(S) URL.`)
   }
 
-  return url.origin
+  return url.origin + url.pathname.replace(/\/$/, '')
 }
 
 export function resolveVpnAppUrls(
@@ -56,9 +55,9 @@ export function resolveVpnAppUrls(
   const defaults = environment === 'development' ? DEVELOPMENT_URLS : PRODUCTION_URLS
 
   return {
-    site: validateAppOrigin('site', overrides.site ?? defaults.site, environment),
-    news: validateAppOrigin('news', overrides.news ?? defaults.news, environment),
-    monitor: validateAppOrigin('monitor', overrides.monitor ?? defaults.monitor, environment)
+    site: validateAppUrl('site', overrides.site ?? defaults.site, environment),
+    news: validateAppUrl('news', overrides.news ?? defaults.news, environment),
+    monitor: validateAppUrl('monitor', overrides.monitor ?? defaults.monitor, environment)
   }
 }
 
