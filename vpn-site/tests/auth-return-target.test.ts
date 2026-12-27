@@ -8,6 +8,8 @@ describe('auth return target endpoint policy', () => {
     '/monitor/clips?tab=clips',
     '/news/pautas',
     '/admin',
+    '/admin/frases',
+    '/news/equipe',
     '/monitor/agente/conectar?port=1234&state=test'
   ])('preserves local destination %s', (path) => {
     expect(resolveAuthReturnTarget(site + path, site)).toBe(site + path)

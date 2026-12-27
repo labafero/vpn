@@ -3,29 +3,32 @@ const brand = useRuntimeConfig().public.edition
 const open = ref(false)
 const client = useSupabaseClient()
 const route = useRoute()
-const links = [
-  ['Portal', '/', 'newspaper'],
-  ['Monitor', '/monitor', 'radio'],
-  ['Clipes', '/monitor/clips', 'film'],
-  ['Twitch', '/monitor/conexao', 'tv'],
-  ['Overlays', '/overlays', 'layers'],
-  ['Transmissão', '/transmissao', 'antenna'],
-  ['Redação', '/news', 'pen-line'],
-  ['Pautas', '/news/pautas', 'inbox'],
-  ['Nova matéria', '/news/novo', 'plus'],
-  ['Cidades', '/news/cidades', 'map-pin'],
-  ['Valores', '/news/valores', 'chart-line'],
-  ['Base', '/news/base', 'database'],
-  ['Equipe', '/admin', 'users']
-].map(([label, to, icon]) => ({
-  label,
-  to,
-  icon: 'i-lucide-' + icon,
-  exact: true,
-  onSelect: () => {
-    open.value = false
-  }
-}))
+const links = computed(() =>
+  [
+    ['Portal', '/', 'newspaper'],
+    ['Monitor', '/monitor', 'radio'],
+    ['Clipes', '/monitor/clips', 'film'],
+    ['Twitch', '/monitor/conexao', 'tv'],
+    ['Overlays', '/overlays', 'layers'],
+    ['Transmissão', '/transmissao', 'antenna'],
+    ['Redação', '/news', 'pen-line'],
+    ['Pautas', '/news/pautas', 'inbox'],
+    ['Nova matéria', '/news/novo', 'plus'],
+    ['Cidades', '/news/cidades', 'map-pin'],
+    ['Valores', '/news/valores', 'chart-line'],
+    ['Base', '/news/base', 'database'],
+    ...(route.meta.isNewsOwner ? [['Equipe', '/news/equipe', 'users']] : []),
+    ...(route.meta.isVpnAdmin ? [['Frases padrão', '/admin/frases', 'message-square-text']] : [])
+  ].map(([label, to, icon]) => ({
+    label,
+    to,
+    icon: 'i-lucide-' + icon,
+    exact: true,
+    onSelect: () => {
+      open.value = false
+    }
+  }))
+)
 async function logout() {
   const { error } = await client.auth.signOut()
   if (!error) {
@@ -67,20 +70,6 @@ async function logout() {
         />
       </template>
     </UDashboardSidebar>
-    <slot v-if="route.path.startsWith('/news')" />
-    <UDashboardPanel v-else>
-      <template #header>
-        <UDashboardNavbar
-          :title="
-            route.path.startsWith('/monitor')
-              ? 'Monitor'
-              : links.find((item) => item.to === route.path)?.label
-          "
-        >
-          <template #leading><UDashboardSidebarCollapse /></template>
-        </UDashboardNavbar>
-      </template>
-      <template #body><slot /></template>
-    </UDashboardPanel>
+    <slot />
   </UDashboardGroup>
 </template>

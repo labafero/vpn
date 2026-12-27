@@ -737,6 +737,54 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ApiError' }
+  /admin/trigger-phrases:
+    get:
+      security: [{ bearerAuth: [] }]
+      operationId: listDefaultTriggerPhrases
+      responses:
+        '200':
+          description: Frases padrão globais (vpn_admin)
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ClipTriggerPhrase' } }
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: createDefaultTriggerPhrase
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipTriggerPhraseRequest' }
+      responses:
+        '200':
+          description: Frase configurada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipTriggerPhrase' }
+  /admin/trigger-phrases/{phraseId}:
+    patch:
+      security: [{ bearerAuth: [] }]
+      operationId: updateDefaultTriggerPhrase
+      parameters:
+        - { name: phraseId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClipTriggerPhraseUpdate' }
+      responses:
+        '200':
+          description: Frase atualizada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ClipTriggerPhrase' }
+    delete:
+      security: [{ bearerAuth: [] }]
+      operationId: deleteDefaultTriggerPhrase
+      parameters:
+        - { name: phraseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Frase padrão excluída }
   /channels/{id}/trigger-phrases:
     get:
       security: [{ bearerAuth: [] }]

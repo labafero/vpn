@@ -53,88 +53,83 @@ async function handleSave() {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar title="Novo Registro">
-        <template #leading>
-          <UButton
-            variant="ghost"
-            icon="i-lucide-arrow-left"
-            to="/news/base"
-          />
-        </template>
-        <template #right>
-          <UButton
-            :loading="saving"
-            :disabled="saving"
-            @click="handleSave"
+  <DashboardPage title="Novo Registro">
+    <template #leading>
+      <UButton
+        variant="ghost"
+        icon="i-lucide-arrow-left"
+        aria-label="Voltar"
+        to="/news/base"
+      />
+    </template>
+    <template #right>
+      <UButton
+        :loading="saving"
+        :disabled="saving"
+        @click="handleSave"
+      >
+        Salvar
+      </UButton>
+    </template>
+
+    <div class="min-w-0 max-w-xl space-y-4">
+      <UCard>
+        <div class="space-y-4">
+          <UFormField label="Tipo">
+            <USelect
+              v-model="type"
+              :items="typeOptions"
+              value-key="value"
+              label-key="label"
+              class="w-full"
+            />
+          </UFormField>
+
+          <UFormField
+            label="Nome"
+            required
           >
-            Salvar
-          </UButton>
-        </template>
-      </UDashboardNavbar>
-    </template>
+            <UInput
+              v-model="nome"
+              placeholder="Nome do registro"
+              class="w-full"
+            />
+          </UFormField>
 
-    <template #body>
-      <div class="min-w-0 max-w-xl space-y-4">
-        <UCard>
-          <div class="space-y-4">
-            <UFormField label="Tipo">
-              <USelect
-                v-model="type"
-                :items="typeOptions"
-                value-key="value"
-                label-key="label"
-                class="w-full"
-              />
-            </UFormField>
+          <UFormField label="Cidade">
+            <USelect
+              v-model="cidade"
+              :items="cidadeOptions"
+              value-key="value"
+              label-key="label"
+              class="w-full"
+            />
+          </UFormField>
 
-            <UFormField
-              label="Nome"
-              required
-            >
-              <UInput
-                v-model="nome"
-                placeholder="Nome do registro"
-                class="w-full"
-              />
-            </UFormField>
+          <USeparator />
 
-            <UFormField label="Cidade">
-              <USelect
-                v-model="cidade"
-                :items="cidadeOptions"
-                value-key="value"
-                label-key="label"
-                class="w-full"
-              />
-            </UFormField>
-
-            <USeparator />
-
-            <UFormField
-              v-for="field in fields"
-              :key="field.key"
-              :label="field.label"
-            >
-              <USelect
-                v-if="field.type === 'select'"
-                v-model="dados[field.key]"
-                :items="field.options!.map((o) => ({ label: o, value: o }))"
-                value-key="value"
-                label-key="label"
-                class="w-full"
-              />
-              <UInput
-                v-else
-                v-model="dados[field.key]"
-                :placeholder="field.label"
-                class="w-full"
-              />
-            </UFormField>
-          </div>
-        </UCard>
-      </div>
-    </template>
-  </UDashboardPanel>
+          <UFormField
+            v-for="field in fields"
+            :key="field.key"
+            :label="field.label"
+          >
+            <USelect
+              v-if="field.type === 'select'"
+              v-model="dados[field.key]"
+              :items="field.options!.map((o) => ({ label: o, value: o }))"
+              value-key="value"
+              label-key="label"
+              class="w-full"
+            />
+            <UInput
+              v-else
+              v-model="dados[field.key]"
+              :placeholder="field.label"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+      </UCard>
+    </div>
+  </DashboardPage>
 </template>

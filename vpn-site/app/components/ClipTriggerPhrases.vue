@@ -2,7 +2,14 @@
 import * as v from 'valibot'
 import type { ClipTriggerPhrase } from '@vpn/contracts'
 
-const props = defineProps<{ channelId: string | null }>()
+const props = defineProps<{ channelId: string | null; defaults?: boolean }>()
+const endpoint = computed(() =>
+  props.defaults
+    ? '/api/sentry/admin/trigger-phrases'
+    : props.channelId
+      ? `/api/sentry/channels/${props.channelId}/trigger-phrases`
+      : ''
+)
 const phrases = ref<ClipTriggerPhrase[]>([])
 const loading = ref(true)
 const saving = ref(false)
@@ -24,9 +31,7 @@ async function refresh() {
   loading.value = true
   errorMessage.value = ''
   try {
-    phrases.value = props.channelId
-      ? await $fetch<ClipTriggerPhrase[]>(`/api/sentry/channels/${props.channelId}/trigger-phrases`)
-      : []
+    phrases.value = endpoint.value ? await $fetch<ClipTriggerPhrase[]>(endpoint.value) : []
     for (const phrase of phrases.value) draftById[phrase.id] = phrase.text
   } catch {
     errorMessage.value = 'Não foi possível carregar as frases-gatilho.'
@@ -36,12 +41,12 @@ async function refresh() {
 }
 
 async function createPhrase() {
-  if (!props.channelId || saving.value) return
+  if (!endpoint.value || saving.value) return
   saving.value = true
   errorMessage.value = ''
   notice.value = ''
   try {
-    await $fetch(`/api/sentry/channels/${props.channelId}/trigger-phrases`, {
+    await $fetch(endpoint.value, {
       method: 'POST',
       headers,
       body: { text: state.text.trim() }
@@ -60,11 +65,11 @@ async function createPhrase() {
 }
 
 async function updatePhrase(phrase: ClipTriggerPhrase) {
-  if (!props.channelId || saving.value) return
+  if (!endpoint.value || saving.value) return
   saving.value = true
   errorMessage.value = ''
   try {
-    await $fetch(`/api/sentry/channels/${props.channelId}/trigger-phrases/${phrase.id}`, {
+    await $fetch(`${endpoint.value}/${phrase.id}`, {
       method: 'PATCH',
       headers,
       body: { text: draftById[phrase.id] }
@@ -79,11 +84,11 @@ async function updatePhrase(phrase: ClipTriggerPhrase) {
 }
 
 async function setEnabled(phrase: ClipTriggerPhrase, enabled: boolean) {
-  if (!props.channelId || saving.value) return
+  if (!endpoint.value || saving.value) return
   saving.value = true
   errorMessage.value = ''
   try {
-    await $fetch(`/api/sentry/channels/${props.channelId}/trigger-phrases/${phrase.id}`, {
+    await $fetch(`${endpoint.value}/${phrase.id}`, {
       method: 'PATCH',
       headers,
       body: { enabled }
@@ -97,7 +102,29 @@ async function setEnabled(phrase: ClipTriggerPhrase, enabled: boolean) {
   }
 }
 
-watch(() => props.channelId, refresh, { immediate: true })
+async function removeDefault(phrase: ClipTriggerPhrase) {
+  if (
+    !props.defaults ||
+    saving.value ||
+    !window.confirm(`Excluir “${phrase.text}” dos canais que seguem este padrão?`)
+  )
+    return
+  saving.value = true
+  notice.value = ''
+  errorMessage.value = ''
+  try {
+    await $fetch(`${endpoint.value}/${phrase.id}`, { method: 'DELETE', headers })
+    await refresh()
+    notice.value = 'Frase padrão excluída.'
+  } catch {
+    errorMessage.value = 'Não foi possível excluir a frase.'
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(refresh)
+watch(endpoint, refresh)
 </script>
 
 <template>
@@ -122,7 +149,7 @@ watch(() => props.channelId, refresh, { immediate: true })
       Carregando configuração…
     </p>
     <UCard
-      v-else-if="!channelId"
+      v-else-if="!endpoint"
       class="text-default"
     >
       <h2 class="text-lg font-semibold">Conecte um canal Twitch</h2>
@@ -163,14 +190,24 @@ watch(() => props.channelId, refresh, { immediate: true })
           </UButton>
         </UForm>
         <p class="mt-3 text-sm text-muted">
-          A primeira frase libera a análise dos clips importados que aguardam configuração.
+          <template v-if="defaults">
+            {{ phrases.filter((p) => p.enabled).length }} de {{ phrases.length }} frases ativas.
+            Ativar uma frase pode liberar clips pendentes com consentimento.
+          </template>
+          <template v-else>
+            A primeira frase libera a análise dos clips importados que aguardam configuração.
+          </template>
         </p>
       </UCard>
       <p
         v-if="!phrases.length"
         class="rounded-lg border border-default p-5 text-muted"
       >
-        Nenhuma frase configurada. Os clips importados continuarão listados e aguardando análise.
+        {{
+          defaults
+            ? 'Nenhuma frase padrão cadastrada.'
+            : 'Nenhuma frase configurada. Os clips importados continuarão listados e aguardando análise.'
+        }}
       </p>
       <UCard
         v-for="phrase in phrases"
@@ -202,6 +239,15 @@ watch(() => props.channelId, refresh, { immediate: true })
             :label="phrase.enabled ? 'Ativa' : 'Inativa'"
             @update:model-value="setEnabled(phrase, Boolean($event))"
           />
+          <UButton
+            v-if="defaults"
+            color="error"
+            variant="ghost"
+            :disabled="saving"
+            @click="removeDefault(phrase)"
+          >
+            Excluir
+          </UButton>
         </div>
       </UCard>
     </template>

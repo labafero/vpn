@@ -213,21 +213,16 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="min-h-screen bg-neutral-950 px-4 py-8 text-white sm:px-6 sm:py-12">
-    <div class="mx-auto max-w-3xl space-y-6">
-      <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="space-y-2">
-          <p class="text-sm uppercase tracking-[0.3em] text-primary">VPN Monitor · evidências</p>
-          <h1 class="text-3xl font-semibold sm:text-4xl">Detalhes do clip</h1>
-        </div>
-        <UButton
-          to="/monitor/clips"
-          variant="outline"
-        >
-          Voltar aos clips
-        </UButton>
-      </header>
-
+  <DashboardPage title="Detalhes do clip">
+    <template #right>
+      <UButton
+        to="/monitor/clips"
+        variant="outline"
+      >
+        Voltar aos clips
+      </UButton>
+    </template>
+    <div class="mx-auto w-full max-w-3xl min-w-0 space-y-6">
       <p
         v-if="loading"
         role="status"
@@ -484,5 +479,5 @@ onMounted(() => {
         </UCard>
       </template>
     </div>
-  </main>
+  </DashboardPage>
 </template>

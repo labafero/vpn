@@ -126,243 +126,238 @@ async function saveNote() {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar :title="record?.nome ?? 'Carregando...'">
-        <template #leading>
-          <UButton
-            variant="ghost"
-            icon="i-lucide-arrow-left"
-            to="/news/base"
-          />
-        </template>
-        <template #right>
-          <template v-if="editing">
-            <UButton
-              variant="ghost"
-              @click="cancelEdit"
-            >
-              Cancelar
-            </UButton>
-            <UButton
-              :loading="saving"
-              :disabled="saving"
-              @click="handleSave"
-            >
-              Salvar
-            </UButton>
-          </template>
-          <UButton
-            v-else
-            variant="outline"
-            icon="i-lucide-pencil"
-            @click="startEdit"
-          >
-            Editar
-          </UButton>
-        </template>
-      </UDashboardNavbar>
+  <DashboardPage :title="record?.nome ?? 'Carregando...'">
+    <template #leading>
+      <UButton
+        variant="ghost"
+        icon="i-lucide-arrow-left"
+        aria-label="Voltar"
+        to="/news/base"
+      />
+    </template>
+    <template #right>
+      <template v-if="editing">
+        <UButton
+          variant="ghost"
+          @click="cancelEdit"
+        >
+          Cancelar
+        </UButton>
+        <UButton
+          :loading="saving"
+          :disabled="saving"
+          @click="handleSave"
+        >
+          Salvar
+        </UButton>
+      </template>
+      <UButton
+        v-else
+        variant="outline"
+        icon="i-lucide-pencil"
+        @click="startEdit"
+      >
+        Editar
+      </UButton>
     </template>
 
-    <template #body>
-      <UAlert
-        v-if="loadError"
-        color="error"
-        :description="loadError"
-        class="m-4"
+    <UAlert
+      v-if="loadError"
+      color="error"
+      :description="loadError"
+      class="m-4"
+    />
+    <div
+      v-else-if="!record"
+      class="p-4 space-y-2"
+    >
+      <USkeleton
+        v-for="i in 4"
+        :key="i"
+        class="h-12 rounded-lg"
       />
-      <div
-        v-else-if="!record"
-        class="p-4 space-y-2"
-      >
-        <USkeleton
-          v-for="i in 4"
-          :key="i"
-          class="h-12 rounded-lg"
-        />
-      </div>
+    </div>
 
-      <div
-        v-else
-        class="w-full min-w-0 space-y-4 max-w-xl"
-      >
-        <UCard>
-          <template #header>
-            <div class="flex flex-wrap items-center gap-2">
-              <UBadge
-                :label="TYPE_LABELS[record.type as DbRecordType]"
-                :color="TYPE_COLORS[record.type as DbRecordType]"
-                variant="subtle"
-              />
-              <span class="text-xs text-muted">
-                atualizado em {{ new Date(record.updated_at).toLocaleString('pt-BR') }}
-              </span>
-            </div>
-          </template>
-
-          <div class="space-y-4">
-            <UFormField label="Nome">
-              <UInput
-                v-if="editing"
-                v-model="editNome"
-                class="w-full"
-              />
-              <p
-                v-else
-                class="text-sm py-1 wrap-anywhere"
-              >
-                {{ record.nome }}
-              </p>
-            </UFormField>
-
-            <UFormField label="Cidade">
-              <USelect
-                v-if="editing"
-                v-model="editCidade"
-                :items="cidadeOptions"
-                value-key="value"
-                label-key="label"
-                class="w-full"
-              />
-              <p
-                v-else
-                class="text-sm py-1 wrap-anywhere"
-              >
-                {{ record.cidade ?? '—' }}
-              </p>
-            </UFormField>
-
-            <USeparator />
-
-            <UFormField
-              v-for="field in fields"
-              :key="field.key"
-              :label="field.label"
-            >
-              <USelect
-                v-if="editing && field.type === 'select'"
-                v-model="editDados[field.key]"
-                :items="field.options!.map((o) => ({ label: o, value: o }))"
-                value-key="value"
-                label-key="label"
-                class="w-full"
-              />
-              <UInput
-                v-else-if="editing"
-                v-model="editDados[field.key]"
-                :placeholder="field.label"
-                class="w-full"
-              />
-              <p
-                v-else
-                class="text-sm py-1 wrap-anywhere"
-              >
-                {{ record.dados[field.key] ?? '—' }}
-              </p>
-            </UFormField>
+    <div
+      v-else
+      class="w-full min-w-0 space-y-4 max-w-xl"
+    >
+      <UCard>
+        <template #header>
+          <div class="flex flex-wrap items-center gap-2">
+            <UBadge
+              :label="TYPE_LABELS[record.type as DbRecordType]"
+              :color="TYPE_COLORS[record.type as DbRecordType]"
+              variant="subtle"
+            />
+            <span class="text-xs text-muted">
+              atualizado em {{ new Date(record.updated_at).toLocaleString('pt-BR') }}
+            </span>
           </div>
-        </UCard>
+        </template>
 
-        <BaseRecordRelations
-          :key="record.id"
-          :record-id="record.id"
-        />
-        <UCard>
-          <template #header>
-            <div class="flex flex-wrap items-center gap-2">
-              <UIcon name="i-lucide-message-square" />
-              <span class="font-semibold">Notas</span>
-              <UBadge
-                :label="String(notes.length)"
-                variant="subtle"
-              />
-            </div>
-          </template>
+        <div class="space-y-4">
+          <UFormField label="Nome">
+            <UInput
+              v-if="editing"
+              v-model="editNome"
+              class="w-full"
+            />
+            <p
+              v-else
+              class="text-sm py-1 wrap-anywhere"
+            >
+              {{ record.nome }}
+            </p>
+          </UFormField>
 
-          <div class="space-y-3">
-            <div
-              v-if="notes.length === 0"
-              class="text-muted text-sm py-2 text-center"
+          <UFormField label="Cidade">
+            <USelect
+              v-if="editing"
+              v-model="editCidade"
+              :items="cidadeOptions"
+              value-key="value"
+              label-key="label"
+              class="w-full"
+            />
+            <p
+              v-else
+              class="text-sm py-1 wrap-anywhere"
             >
-              Nenhuma nota ainda.
-            </div>
-            <div
-              v-for="note in notes"
-              :key="note.id"
-              class="flex gap-2 items-start group"
+              {{ record.cidade ?? '—' }}
+            </p>
+          </UFormField>
+
+          <USeparator />
+
+          <UFormField
+            v-for="field in fields"
+            :key="field.key"
+            :label="field.label"
+          >
+            <USelect
+              v-if="editing && field.type === 'select'"
+              v-model="editDados[field.key]"
+              :items="field.options!.map((o) => ({ label: o, value: o }))"
+              value-key="value"
+              label-key="label"
+              class="w-full"
+            />
+            <UInput
+              v-else-if="editing"
+              v-model="editDados[field.key]"
+              :placeholder="field.label"
+              class="w-full"
+            />
+            <p
+              v-else
+              class="text-sm py-1 wrap-anywhere"
             >
-              <div
-                v-if="noteId === note.id"
-                class="min-w-0 flex-1 space-y-2"
-              >
-                <UTextarea
-                  v-model="noteText"
-                  :maxlength="5000"
-                  class="w-full"
-                />
-                <UButton
-                  :loading="addingNote"
-                  @click="saveNote"
-                >
-                  Salvar nota
-                </UButton>
-                <UButton
-                  variant="outline"
-                  @click="noteId = null"
-                >
-                  Cancelar
-                </UButton>
-              </div>
-              <p
-                v-else
-                class="min-w-0 flex-1 text-sm whitespace-pre-wrap wrap-anywhere"
-              >
-                {{ note.body }}
-              </p>
-              <UButton
-                v-if="note.created_by === currentUser?.sub"
-                variant="ghost"
-                icon="i-lucide-pencil"
-                aria-label="Editar nota"
-                @click="startNoteEdit(note)"
-              />
-              <div class="flex items-center gap-1 shrink-0">
-                <span class="text-xs text-muted hidden group-hover:block">
-                  {{ new Date(note.created_at).toLocaleDateString('pt-BR') }}
-                </span>
-                <UButton
-                  v-if="note.created_by === currentUser?.sub"
-                  size="xs"
-                  variant="ghost"
-                  color="error"
-                  icon="i-lucide-trash-2"
-                  class="opacity-100"
-                  aria-label="Remover nota"
-                  @click="handleDeleteNote(note.id)"
-                />
-              </div>
-            </div>
+              {{ record.dados[field.key] ?? '—' }}
+            </p>
+          </UFormField>
+        </div>
+      </UCard>
+
+      <BaseRecordRelations
+        :key="record.id"
+        :record-id="record.id"
+      />
+      <UCard>
+        <template #header>
+          <div class="flex flex-wrap items-center gap-2">
+            <UIcon name="i-lucide-message-square" />
+            <span class="font-semibold">Notas</span>
+            <UBadge
+              :label="String(notes.length)"
+              variant="subtle"
+            />
           </div>
+        </template>
 
-          <template #footer>
-            <div class="flex gap-2">
+        <div class="space-y-3">
+          <div
+            v-if="notes.length === 0"
+            class="text-muted text-sm py-2 text-center"
+          >
+            Nenhuma nota ainda.
+          </div>
+          <div
+            v-for="note in notes"
+            :key="note.id"
+            class="flex gap-2 items-start group"
+          >
+            <div
+              v-if="noteId === note.id"
+              class="min-w-0 flex-1 space-y-2"
+            >
               <UTextarea
-                v-model="newNote"
-                placeholder="Adicionar nota..."
-                :rows="2"
-                class="min-w-0 flex-1"
+                v-model="noteText"
+                :maxlength="5000"
+                class="w-full"
               />
               <UButton
                 :loading="addingNote"
-                aria-label="Adicionar nota"
-                :disabled="!newNote.trim()"
-                icon="i-lucide-send"
-                @click="handleAddNote"
+                @click="saveNote"
+              >
+                Salvar nota
+              </UButton>
+              <UButton
+                variant="outline"
+                @click="noteId = null"
+              >
+                Cancelar
+              </UButton>
+            </div>
+            <p
+              v-else
+              class="min-w-0 flex-1 text-sm whitespace-pre-wrap wrap-anywhere"
+            >
+              {{ note.body }}
+            </p>
+            <UButton
+              v-if="note.created_by === currentUser?.sub"
+              variant="ghost"
+              icon="i-lucide-pencil"
+              aria-label="Editar nota"
+              @click="startNoteEdit(note)"
+            />
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-xs text-muted hidden group-hover:block">
+                {{ new Date(note.created_at).toLocaleDateString('pt-BR') }}
+              </span>
+              <UButton
+                v-if="note.created_by === currentUser?.sub"
+                size="xs"
+                variant="ghost"
+                color="error"
+                icon="i-lucide-trash-2"
+                class="opacity-100"
+                aria-label="Remover nota"
+                @click="handleDeleteNote(note.id)"
               />
             </div>
-          </template>
-        </UCard>
-      </div>
-    </template>
-  </UDashboardPanel>
+          </div>
+        </div>
+
+        <template #footer>
+          <div class="flex gap-2">
+            <UTextarea
+              v-model="newNote"
+              placeholder="Adicionar nota..."
+              :rows="2"
+              class="min-w-0 flex-1"
+            />
+            <UButton
+              :loading="addingNote"
+              aria-label="Adicionar nota"
+              :disabled="!newNote.trim()"
+              icon="i-lucide-send"
+              @click="handleAddNote"
+            />
+          </div>
+        </template>
+      </UCard>
+    </div>
+  </DashboardPage>
 </template>

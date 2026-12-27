@@ -25,6 +25,6 @@ Cada prefixo inclui seus descendentes e parâmetros dinâmicos.
 
 ## Novos limites
 
-O proprietário é designado explicitamente no banco. Em /admin delega funções por cidade. O cidadão controla suas fontes. Um repórter prepara pautas e o editor revisa antes de publicar. A autorização para monitorar não autoriza compartilhar com a redação. A contribuição em /news/pautas precisa de escopo e revogação próprios. O portal nunca consulta evidências privadas. Testar acesso direto à API entre cidades e após revogação.
+O proprietário é designado explicitamente no banco. Em /news/equipe delega funções por cidade. A árvore /admin é exclusiva de `vpn_admin`. O cidadão controla suas fontes. Um repórter prepara pautas e o editor revisa antes de publicar. A autorização para monitorar não autoriza compartilhar com a redação. A contribuição em /news/pautas precisa de escopo e revogação próprios. O portal nunca consulta evidências privadas. Testar acesso direto à API entre cidades e após revogação.
 
 Na troca de domínio atualizar origens, callbacks e fontes OBS. Validar em preview antes de desligar os aplicativos antigos.

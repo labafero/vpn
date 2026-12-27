@@ -110,83 +110,87 @@ async function connectAgent() {
 </script>
 
 <template>
-  <main class="mx-auto max-w-2xl space-y-6 p-6 sm:p-10">
-    <div>
-      <p class="text-sm font-medium text-primary">Agente Windows</p>
-      <h1 class="mt-2 text-3xl font-semibold">Conectar à VPN</h1>
-      <p class="mt-3 text-muted">
-        Autorize este computador a criar clips e registrar gatilhos no canal selecionado. O áudio e
-        a transcrição ficam no computador.
-      </p>
-    </div>
-
-    <UAlert
-      v-if="connected"
-      color="success"
-      title="Agente conectado"
-      description="Volte ao aplicativo Windows. A sessão de pareamento foi usada e não pode ser reutilizada."
-    />
-    <UAlert
-      v-else-if="errorMessage"
-      color="error"
-      title="Não foi possível conectar"
-      :description="errorMessage"
-    />
-    <UAlert
-      v-if="!connected && loopbackPermission === 'denied'"
-      color="warning"
-      title="Acesso à rede local bloqueado"
-      description="Permita o acesso à rede local para este site nas configurações do navegador e recarregue esta página."
-    />
-
-    <UCard v-if="!connected">
-      <div
-        v-if="loading"
-        class="text-muted"
-      >
-        Carregando canais…
-      </div>
-      <template v-else>
-        <label
-          class="mb-2 block text-sm font-medium"
-          for="agent-channel"
-        >
-          Canal Twitch
-        </label>
-        <select
-          id="agent-channel"
-          v-model="selectedChannelId"
-          class="w-full rounded-md border border-default bg-default p-3"
-        >
-          <option
-            value=""
-            disabled
-          >
-            Selecione um canal
-          </option>
-          <option
-            v-for="channel in channels"
-            :key="channel.id"
-            :value="channel.id"
-          >
-            {{ channel.login }}
-          </option>
-        </select>
-        <p class="mt-3 text-sm text-muted">
-          O pareamento conecta este navegador ao agente em 127.0.0.1. Se o navegador pedir permissão
-          de rede local, permita para continuar.
+  <DashboardPage title="Conectar à VPN">
+    <div class="mx-auto w-full max-w-2xl space-y-6">
+      <div>
+        <p class="text-sm font-medium text-primary">Agente Windows</p>
+        <p class="mt-3 text-muted">
+          Autorize este computador a criar clips e registrar gatilhos no canal selecionado. O áudio
+          e a transcrição ficam no computador.
         </p>
-        <UButton
-          class="mt-5"
-          :loading="connecting"
-          :disabled="
-            !selectedChannelId || !pairingSession || !agentConfig || loopbackPermission === 'denied'
-          "
-          @click="connectAgent"
+      </div>
+
+      <UAlert
+        v-if="connected"
+        color="success"
+        title="Agente conectado"
+        description="Volte ao aplicativo Windows. A sessão de pareamento foi usada e não pode ser reutilizada."
+      />
+      <UAlert
+        v-else-if="errorMessage"
+        color="error"
+        title="Não foi possível conectar"
+        :description="errorMessage"
+      />
+      <UAlert
+        v-if="!connected && loopbackPermission === 'denied'"
+        color="warning"
+        title="Acesso à rede local bloqueado"
+        description="Permita o acesso à rede local para este site nas configurações do navegador e recarregue esta página."
+      />
+
+      <UCard v-if="!connected">
+        <div
+          v-if="loading"
+          class="text-muted"
         >
-          Autorizar este computador
-        </UButton>
-      </template>
-    </UCard>
-  </main>
+          Carregando canais…
+        </div>
+        <template v-else>
+          <label
+            class="mb-2 block text-sm font-medium"
+            for="agent-channel"
+          >
+            Canal Twitch
+          </label>
+          <select
+            id="agent-channel"
+            v-model="selectedChannelId"
+            class="w-full rounded-md border border-default bg-default p-3"
+          >
+            <option
+              value=""
+              disabled
+            >
+              Selecione um canal
+            </option>
+            <option
+              v-for="channel in channels"
+              :key="channel.id"
+              :value="channel.id"
+            >
+              {{ channel.login }}
+            </option>
+          </select>
+          <p class="mt-3 text-sm text-muted">
+            O pareamento conecta este navegador ao agente em 127.0.0.1. Se o navegador pedir
+            permissão de rede local, permita para continuar.
+          </p>
+          <UButton
+            class="mt-5"
+            :loading="connecting"
+            :disabled="
+              !selectedChannelId ||
+              !pairingSession ||
+              !agentConfig ||
+              loopbackPermission === 'denied'
+            "
+            @click="connectAgent"
+          >
+            Autorizar este computador
+          </UButton>
+        </template>
+      </UCard>
+    </div>
+  </DashboardPage>
 </template>

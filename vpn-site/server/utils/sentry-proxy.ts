@@ -7,6 +7,7 @@ export function allowSentryRequest(
 ): boolean {
   const allowed: Record<string, string[]> = {
     me: ['GET'],
+    'admin/trigger-phrases': ['GET', 'POST'],
     'overlays/display': ['PUT'],
     'overlays/scenes': ['GET', 'PUT'],
     'overlays/access': ['GET', 'POST', 'PUT', 'DELETE'],
@@ -16,6 +17,7 @@ export function allowSentryRequest(
     'provider-connections/twitch/callback': ['GET']
   }
   const dynamic: Record<string, string[]> = {
+    'admin/trigger-phrases/[uuid]': ['PATCH', 'DELETE'],
     'channels/[uuid]/monitoring': ['PATCH'],
     'channels/[uuid]/clip-consent': ['GET', 'PATCH'],
     'channels/[uuid]/clips': ['GET', 'POST'],

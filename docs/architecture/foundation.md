@@ -17,14 +17,15 @@ Twitch é uma vinculação a uma conta VPN autenticada por Supabase, não um mé
 
 ## Acesso
 
-| Ação                           | Público/convidado | Membro             | Dono               | vpn_admin                                     |
-| ------------------------------ | ----------------- | ------------------ | ------------------ | --------------------------------------------- |
-| Ler notícias públicas          | Sim               | Sim                | Sim                | Sim                                           |
-| Ler conexão/canal privado      | Não               | Não                | Próprios           | Todos os metadados                            |
-| Conectar/desconectar Twitch    | Não               | Própria vinculação | Própria vinculação | Somente a própria                             |
-| Conceder/retirar consentimento | Não               | Próprio            | Próprio            | Somente o próprio                             |
-| Ler tokens                     | Não               | Não                | Não                | Não                                           |
-| Alterar papel global           | Não               | Não                | Não                | Operação administrativa confiável fora da API |
+| Ação                            | Público/convidado | Membro             | Dono               | vpn_admin                                     |
+| ------------------------------- | ----------------- | ------------------ | ------------------ | --------------------------------------------- |
+| Ler notícias públicas           | Sim               | Sim                | Sim                | Sim                                           |
+| Ler conexão/canal privado       | Não               | Não                | Próprios           | Todos os metadados                            |
+| Conectar/desconectar Twitch     | Não               | Própria vinculação | Própria vinculação | Somente a própria                             |
+| Conceder/retirar consentimento  | Não               | Próprio            | Próprio            | Somente o próprio                             |
+| Ler tokens                      | Não               | Não                | Não                | Não                                           |
+| Gerenciar frases padrão globais | Não               | Não                | Não                | Sim                                           |
+| Alterar papel global            | Não               | Não                | Não                | Operação administrativa confiável fora da API |
 
 `auth.users` é a identidade canônica. `public.user_roles` guarda somente `member` ou `vpn_admin`; ausência de registro significa `member`. Dono e convidado são relações, não papéis globais. Papéis de redação não concedem acesso administrativo VPN. A autorização consulta a atribuição atual; `user_metadata` e claims desatualizadas não decidem privilégios.
 

@@ -91,113 +91,108 @@ async function publish() {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar title="Pautas">
-        <template #right>
-          <USelect
-            v-model="city"
-            aria-label="Cidade"
-            :items="accessible.map((r) => r.city)"
-          />
-        </template>
-      </UDashboardNavbar>
+  <DashboardPage title="Pautas">
+    <template #right>
+      <USelect
+        v-model="city"
+        aria-label="Cidade"
+        :items="accessible.map((r) => r.city)"
+      />
     </template>
-    <template #body>
-      <div class="grid gap-6 lg:grid-cols-3">
-        <div class="space-y-4">
-          <form
-            class="flex gap-2"
-            @submit.prevent="create"
-          >
-            <UInput
-              v-model="title"
-              required
-              placeholder="Título da pauta"
-            />
-            <UButton type="submit">Criar</UButton>
-          </form>
-          <UButton
-            v-for="p in data?.drafts"
-            :key="p.id"
-            block
-            :variant="current === p.id ? 'soft' : 'ghost'"
-            @click="current = p.id"
-          >
-            {{ p.title }}
-          </UButton>
-        </div>
-        <div
-          v-if="draft"
-          class="space-y-4"
+
+    <div class="grid gap-6 lg:grid-cols-3">
+      <div class="space-y-4">
+        <form
+          class="flex gap-2"
+          @submit.prevent="create"
         >
           <UInput
-            v-model="draft.title"
-            aria-label="Título"
-            class="w-full"
-            :disabled="!!draft.post_id"
+            v-model="title"
+            required
+            placeholder="Título da pauta"
           />
-          <UTextarea
-            v-model="draft.body"
-            class="w-full"
-            :rows="12"
-            placeholder="Apuração"
-            :disabled="!!draft.post_id"
-          />
-          <UButton
-            v-if="draft.post_id"
-            :to="'/noticias/' + draft.post_id"
-          >
-            Ler publicação
-          </UButton>
-          <div
-            v-else
-            class="flex flex-wrap gap-3"
-          >
-            <UButton @click="save">Salvar rascunho</UButton>
-            <UButton
-              v-if="editor"
-              variant="outline"
-              @click="publish"
-            >
-              Revisar e publicar
-            </UButton>
-          </div>
-        </div>
-        <UEmpty
-          v-else
-          title="Crie ou abra uma pauta"
+          <UButton type="submit">Criar</UButton>
+        </form>
+        <UButton
+          v-for="p in data?.drafts"
+          :key="p.id"
+          block
+          :variant="current === p.id ? 'soft' : 'ghost'"
+          @click="current = p.id"
+        >
+          {{ p.title }}
+        </UButton>
+      </div>
+      <div
+        v-if="draft"
+        class="space-y-4"
+      >
+        <UInput
+          v-model="draft.title"
+          aria-label="Título"
+          class="w-full"
+          :disabled="!!draft.post_id"
         />
-        <div class="space-y-3">
-          <h2 class="font-semibold">Fontes autorizadas</h2>
+        <UTextarea
+          v-model="draft.body"
+          class="w-full"
+          :rows="12"
+          placeholder="Apuração"
+          :disabled="!!draft.post_id"
+        />
+        <UButton
+          v-if="draft.post_id"
+          :to="'/noticias/' + draft.post_id"
+        >
+          Ler publicação
+        </UButton>
+        <div
+          v-else
+          class="flex flex-wrap gap-3"
+        >
+          <UButton @click="save">Salvar rascunho</UButton>
           <UButton
-            variant="link"
-            @click="refresh()"
+            v-if="editor"
+            variant="outline"
+            @click="publish"
           >
-            Atualizar fontes e rascunhos
+            Revisar e publicar
           </UButton>
-          <UCard
-            v-for="c in data?.clips"
-            :key="c.clip"
-          >
-            <UButton
-              :href="c.link"
-              target="_blank"
-              variant="link"
-            >
-              Abrir clipe
-            </UButton>
-            <p>{{ c.marks }}</p>
-            <UButton
-              v-if="draft && !draft.post_id"
-              variant="soft"
-              @click="toggle(c.clip)"
-            >
-              {{ linked(c.clip) ? 'Desvincular' : 'Vincular à pauta' }}
-            </UButton>
-          </UCard>
         </div>
       </div>
-    </template>
-  </UDashboardPanel>
+      <UEmpty
+        v-else
+        title="Crie ou abra uma pauta"
+      />
+      <div class="space-y-3">
+        <h2 class="font-semibold">Fontes autorizadas</h2>
+        <UButton
+          variant="link"
+          @click="refresh()"
+        >
+          Atualizar fontes e rascunhos
+        </UButton>
+        <UCard
+          v-for="c in data?.clips"
+          :key="c.clip"
+        >
+          <UButton
+            :href="c.link"
+            target="_blank"
+            variant="link"
+          >
+            Abrir clipe
+          </UButton>
+          <p>{{ c.marks }}</p>
+          <UButton
+            v-if="draft && !draft.post_id"
+            variant="soft"
+            @click="toggle(c.clip)"
+          >
+            {{ linked(c.clip) ? 'Desvincular' : 'Vincular à pauta' }}
+          </UButton>
+        </UCard>
+      </div>
+    </div>
+  </DashboardPage>
 </template>

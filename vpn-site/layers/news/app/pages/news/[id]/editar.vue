@@ -170,46 +170,40 @@ async function remove(id: number) {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar title="Editar Post">
-        <template #right>
-          <UButton
-            variant="outline"
-            color="error"
-            loading-auto
-            @click="remove(postId)"
-          >
-            Excluir
-          </UButton>
-        </template>
-      </UDashboardNavbar>
+  <DashboardPage title="Editar Post">
+    <template #right>
+      <UButton
+        variant="outline"
+        color="error"
+        loading-auto
+        @click="remove(postId)"
+      >
+        Excluir
+      </UButton>
     </template>
 
-    <template #body>
-      <div class="min-w-0">
-        <p
-          v-if="loading"
-          class="text-gray-500"
-        >
-          Carregando...
-        </p>
+    <div class="min-w-0">
+      <p
+        v-if="loading"
+        class="text-gray-500"
+      >
+        Carregando...
+      </p>
 
-        <PostForm
-          v-else-if="post"
-          ref="postFormRef"
-          :initial-title="post.title"
-          :initial-body="post.body"
-          :initial-cidade="post.cidade"
-          :initial-cover-url="post.cover_url"
-          :initial-media-url="post.media_url ?? undefined"
-          :initial-media-type="post.media_type"
-          :initial-destaque="post.destaque"
-          :initial-published-at="post.published_at"
-          submit-label="Salvar"
-          @submit="handleSubmit"
-        />
-      </div>
-    </template>
-  </UDashboardPanel>
+      <PostForm
+        v-else-if="post"
+        ref="postFormRef"
+        :initial-title="post.title"
+        :initial-body="post.body"
+        :initial-cidade="post.cidade"
+        :initial-cover-url="post.cover_url"
+        :initial-media-url="post.media_url ?? undefined"
+        :initial-media-type="post.media_type"
+        :initial-destaque="post.destaque"
+        :initial-published-at="post.published_at"
+        submit-label="Salvar"
+        @submit="handleSubmit"
+      />
+    </div>
+  </DashboardPage>
 </template>

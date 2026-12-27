@@ -114,3 +114,11 @@ máquina local.
 
 Um clip autorizado chega a uma detecção de gatilho com origem e timestamp; o
 Monitor pode revisar o resultado sem acessar mídia ou texto além do necessário.
+
+## Padrões de gatilhos
+
+Somente `vpn_admin` gerencia `/admin/trigger-phrases`. O Sentry sincroniza as
+cópias dos canais na transação da mudança. Edições de texto do dono tornam a
+cópia independente. A exclusão global preserva essas edições e cópias ativadas
+explicitamente pelo dono. A sincronização mantém evidências históricas e só
+libera clips aguardando gatilhos com frase ativa e consentimento da modalidade.

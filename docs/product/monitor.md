@@ -161,3 +161,12 @@ detecções.
 O dono cria, substitui ou revoga o token em Overlays, sem depender da Twitch. Na aba Monitor, escolhe ou desvincula o canal que fornece os dados sem trocar a URL. Reconectar a Twitch exige selecionar novamente o canal. A aba News exige acesso editorial. As fontes anteriores com UUID ou chave de canal devem ser atualizadas uma vez no OBS.
 
 Para controlar o OBS pelo celular, habilite **Permitir troca de cenas pelo VPN** no plugin pareado. O painel Cenas do OBS exibe até 200 cenas da coleção atual e informa a cena ativa conforme a confirmação do OBS. A troca de coleção desliga o controle. A troca real de cena independe da seleção da Fonte VPN e não inicia gravação ou transmissão.
+
+## Frases padrão
+
+Em `/admin/frases`, o administrador VPN cadastra, edita, ativa, desativa e exclui
+gatilhos globais. A lista inicial substitui uma única vez a configuração anterior.
+Canais novos recebem os padrões vigentes. Depois disso, a sincronização preserva
+as frases pessoais e as cópias editadas pelo dono. Uma escolha local de ativação
+prevalece mesmo quando o padrão muda de nome. Se houver texto equivalente,
+a frase pessoal prevalece. O Monitor e o OBS leem a configuração do canal.

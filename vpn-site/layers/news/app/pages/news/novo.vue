@@ -76,24 +76,18 @@ async function handleSubmit(data: {
 </script>
 
 <template>
-  <UDashboardPanel>
-    <template #header>
-      <UDashboardNavbar title="Novo Post"></UDashboardNavbar>
-    </template>
-
-    <template #body>
-      <div class="min-w-0">
-        <UFormField label="Editoria">
-          <USelect
-            v-model="section"
-            :items="['Geral', 'Política', 'Segurança', 'Cultura', 'Esportes']"
-          />
-        </UFormField>
-        <PostForm
-          ref="postFormRef"
-          @submit="handleSubmit"
+  <DashboardPage title="Novo Post">
+    <div class="min-w-0">
+      <UFormField label="Editoria">
+        <USelect
+          v-model="section"
+          :items="['Geral', 'Política', 'Segurança', 'Cultura', 'Esportes']"
         />
-      </div>
-    </template>
-  </UDashboardPanel>
+      </UFormField>
+      <PostForm
+        ref="postFormRef"
+        @submit="handleSubmit"
+      />
+    </div>
+  </DashboardPage>
 </template>
