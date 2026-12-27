@@ -31,7 +31,7 @@ onMounted(load)
 </script>
 
 <template>
-  <main>
+  <DashboardPage title="Monitor">
     <div
       v-if="loading"
       role="status"
@@ -82,5 +82,5 @@ onMounted(load)
         Carregar mais sessões
       </UButton>
     </UCard>
-  </main>
+  </DashboardPage>
 </template>

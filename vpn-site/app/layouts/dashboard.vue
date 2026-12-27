@@ -70,20 +70,6 @@ async function logout() {
         />
       </template>
     </UDashboardSidebar>
-    <slot v-if="route.path.startsWith('/news')" />
-    <UDashboardPanel v-else>
-      <template #header>
-        <UDashboardNavbar
-          :title="
-            route.path.startsWith('/monitor')
-              ? 'Monitor'
-              : links.find((item) => item.to === route.path)?.label
-          "
-        >
-          <template #leading><UDashboardSidebarCollapse /></template>
-        </UDashboardNavbar>
-      </template>
-      <template #body><slot /></template>
-    </UDashboardPanel>
+    <slot />
   </UDashboardGroup>
 </template>
