@@ -1,13 +1,13 @@
-import type postgres from 'postgres'
+import type { Sql, TransactionSql } from 'postgres'
 import { FoundationError } from './api-error'
 import { decryptSecret, encryptSecret, type EncryptedSecret } from './token-crypto'
 import { getFoundationDatabase } from './private-database'
 
 export function createOpenAiCredentialRepository(
-  sql: postgres.Sql,
+  sql: Sql,
   config: { encryptionKey: string; keyVersion: string }
 ) {
-  async function authorized<T>(owner: string, work: (tx: postgres.TransactionSql) => Promise<T>) {
+  async function authorized<T>(owner: string, work: (tx: TransactionSql) => Promise<T>) {
     const role = await sql`SELECT current_user AS role`
     if (role[0]?.role !== 'vpn_sentry') throw new FoundationError(503)
     return (await sql.begin(async (tx) => {

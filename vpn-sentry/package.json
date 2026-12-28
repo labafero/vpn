@@ -22,7 +22,7 @@
     "@vpn/ui": "workspace:*",
     "h3": "1.15.4",
     "nuxt": "^4.4.6",
-    "postgres": "3.4.9",
+    "postgres": "4.4.0",
     "tsx": "4.23.15",
     "valibot": "^1.4.1"
   },

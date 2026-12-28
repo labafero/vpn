@@ -2,7 +2,7 @@ import { createDefaultPhraseRepository } from '../server/utils/default-phrase-re
 import { createDefaultPhraseService } from '../server/utils/default-phrases'
 import { readFileSync, readdirSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
-import type postgres from 'postgres'
+import type { Sql } from 'postgres'
 import { expect, test } from 'vitest'
 import { createClipIngestionService } from '../server/utils/clip-ingestion'
 import { createClipRepository } from '../server/utils/clip-repository'
@@ -60,7 +60,7 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
           db.transaction((tx) => work(adapter(tx)))
       })
     }
-    const repo = createClipRepository(adapter(db) as unknown as postgres.Sql)
+    const repo = createClipRepository(adapter(db) as unknown as Sql)
     await expect(
       db.query(
         `SELECT scheduled_enabled,scheduled_consent_version FROM private.clip_processing_consents WHERE channel_id='${channel}'`
@@ -130,7 +130,7 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
     const active = await repo.setConsent(owner, channel, true)
     expect(active.consent.scheduledEnabled).toBe(true)
     const phrases = createClipTriggerPhrasesService(
-      createClipTriggerPhraseRepository(adapter(db) as unknown as postgres.Sql)
+      createClipTriggerPhraseRepository(adapter(db) as unknown as Sql)
     )
     await db.exec(
       `RESET ROLE; INSERT INTO private.clip_trigger_phrases(channel_id,text,normalized_text) VALUES ('${channel}','Antiga','antiga')`
@@ -140,7 +140,7 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
     )
     await db.exec('SET ROLE vpn_sentry')
     const defaults = createDefaultPhraseService(
-      createDefaultPhraseRepository(adapter(db) as unknown as postgres.Sql)
+      createDefaultPhraseRepository(adapter(db) as unknown as Sql)
     )
     const initial = await defaults.list()
     expect(initial).toHaveLength(9)
@@ -216,7 +216,7 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
       true
     )
     expect(unconfiguredConsent.consent.scheduledEnabled).toBe(true)
-    const discovery = createClipDiscoveryRepository(adapter(db) as unknown as postgres.Sql)
+    const discovery = createClipDiscoveryRepository(adapter(db) as unknown as Sql)
     const firstDiscovery = await discovery.claimNext()
     expect(firstDiscovery?.channelId).toBe(channel)
     await db.query(
@@ -251,7 +251,7 @@ test('production SQL isolates owners, deduplicates, cancels pending work and pre
     expect(await repo.list(owner, channel)).toMatchObject({
       items: [{ id: first.id, state: 'pending_captions', detections: [] }]
     })
-    const processing = createClipProcessingRepository(adapter(db) as unknown as postgres.Sql)
+    const processing = createClipProcessingRepository(adapter(db) as unknown as Sql)
     const queued = await repo.insert(owner, channel, { ...clip, id: 'QueuedClip' }, active)
     await expect(repo.setEvidenceApproval(owner, channel, queued.id, true)).rejects.toMatchObject({
       statusCode: 404
