@@ -7,8 +7,7 @@ import {
   getFoundationRepository,
   type FoundationRepository,
   type Credential,
-  type StoredConnection,
-  type LockedConnection
+  type StoredConnection
 } from './private-database'
 
 export type TwitchConfig = {
@@ -102,27 +101,32 @@ export function createTwitchOAuthService(
   const decrypt = (value: Credential) =>
     decryptTokens(value, config.encryptionKey, config.keyVersion)
 
-  async function finishRevocation(
-    value: StoredConnection | null,
-    locked: LockedConnection,
-    time: Date
-  ): Promise<'revoked' | 'revocation_pending'> {
-    if (!value || value.connection.status === 'revoked') return 'revoked'
-    if (!value.credential)
-      return value.connection.status === 'revocation_pending' ? 'revocation_pending' : 'revoked'
-    if (value.credential.retryUntil && value.credential.retryUntil <= time.toISOString()) {
-      await locked.deleteCredential()
-      await locked.audit('revocation_failed')
-      return 'revocation_pending'
-    }
+  async function finishRevocation(value: StoredConnection | null, time: Date): Promise<boolean> {
+    if (!value || value.connection.status === 'revoked') return true
+    if (!value.credential) return true
+    if (value.credential.retryUntil && value.credential.retryUntil <= time.toISOString())
+      return false
     try {
       await gateway.revoke(decrypt(value.credential).accessToken)
     } catch {
-      return 'revocation_pending'
+      return false
     }
-    await locked.setStatus('revoked', value.connection.revokedAt ?? time.toISOString())
-    await locked.deleteCredential()
-    return 'revoked'
+    return true
+  }
+
+  const sameCredential = (a: Credential | null, b: Credential | null) =>
+    a?.ciphertext === b?.ciphertext && a?.iv === b?.iv && a?.tag === b?.tag
+
+  async function commitRevocation(userId: string, expected: StoredConnection, time: Date) {
+    await repository.withConnection(userId, async (current, locked) => {
+      if (
+        current?.connection.status !== 'revocation_pending' ||
+        !sameCredential(current.credential, expected.credential)
+      )
+        return
+      await locked.setStatus('revoked', current.connection.revokedAt ?? time.toISOString())
+      await locked.deleteCredential()
+    })
   }
 
   return {
@@ -315,9 +319,24 @@ export function createTwitchOAuthService(
             retryUntil: new Date(time.getTime() + 86400000).toISOString()
           })
       })
-      return repository.withConnection(user.userId, (value, locked) =>
-        finishRevocation(value, locked, time)
-      )
+      const snapshot = await repository.withConnection(user.userId, async (value) => value)
+      if (!snapshot || snapshot.connection.status === 'revoked') return 'revoked'
+      if (await finishRevocation(snapshot, time)) {
+        await commitRevocation(user.userId, snapshot, time)
+        return 'revoked'
+      }
+      if (snapshot.credential?.retryUntil && snapshot.credential.retryUntil <= time.toISOString()) {
+        await repository.withConnection(user.userId, async (current, locked) => {
+          if (
+            current?.connection.status !== 'revocation_pending' ||
+            !sameCredential(current.credential, snapshot.credential)
+          )
+            return
+          await locked.deleteCredential()
+          await locked.audit('revocation_failed')
+        })
+      }
+      return 'revocation_pending'
     },
     async validateStoredConnections(time: Date, options: { maxDurationMs?: number } = {}) {
       validateConfig()
@@ -330,50 +349,84 @@ export function createTwitchOAuthService(
           break
         }
         try {
-          await repository.recordWorkAttempt(userId)
-          await repository.withConnection(userId, async (value, locked) => {
-            if (!value || !value.credential) return
-            if (value.connection.status === 'revocation_pending') {
-              if ((await finishRevocation(value, locked, time)) === 'revocation_pending')
-                result.failed++
-              return
-            }
-            if (value.connection.status !== 'connected') return
-            result.checked++
-            let credential = value.credential
-            let tokens = decrypt(credential)
-            if (new Date(credential.expiresAt).getTime() <= time.getTime() + 60000) {
-              try {
-                const refreshed = await gateway.refresh(tokens.refreshToken)
-                tokens = refreshed
-                credential = {
-                  ...encrypt(tokens, refreshed.expiresIn, time),
-                  scopes: credential.scopes ?? []
-                }
-              } catch (error) {
-                if (!(error instanceof FoundationError) || error.statusCode !== 401) throw error
-                await locked.setStatus('expired', null)
-                await locked.audit('authorization_expired')
-                result.expired++
-                return
-              }
-              // Persist rotated refresh token before validation can fail.
-              await locked.saveCredential(credential)
-            }
-            let identity: TwitchIdentity | null
-            try {
-              identity = await gateway.validate(tokens.accessToken)
-            } catch {
-              // Commit a rotated refresh token even when /validate is unavailable.
-              result.failed++
-              return
-            }
-            if (
-              !identity ||
-              identity.clientId !== config.clientId ||
-              identity.userId !== value.connection.providerUserId ||
-              !(credential.scopes ?? []).every((scope) => identity.scopes.includes(scope))
+          if (!(await repository.recordWorkAttempt(userId))) continue
+          const snapshot = await repository.withConnection(userId, async (value) => value)
+          if (!snapshot || !snapshot.credential) continue
+          if (snapshot.connection.status === 'revocation_pending') {
+            if (await finishRevocation(snapshot, time))
+              await commitRevocation(userId, snapshot, time)
+            else if (
+              snapshot.credential.retryUntil &&
+              snapshot.credential.retryUntil <= time.toISOString()
             ) {
+              await repository.withConnection(userId, async (current, locked) => {
+                if (
+                  current?.connection.status !== 'revocation_pending' ||
+                  !sameCredential(current.credential, snapshot.credential)
+                )
+                  return
+                await locked.deleteCredential()
+                await locked.audit('revocation_failed')
+              })
+            } else result.failed++
+            continue
+          }
+          if (snapshot.connection.status !== 'connected') continue
+          result.checked++
+          let credential = snapshot.credential
+          let tokens = decrypt(credential)
+          if (new Date(credential.expiresAt).getTime() <= time.getTime() + 60000) {
+            try {
+              const refreshed = await gateway.refresh(tokens.refreshToken)
+              tokens = refreshed
+              credential = {
+                ...encrypt(tokens, refreshed.expiresIn, time),
+                scopes: credential.scopes ?? []
+              }
+            } catch (error) {
+              if (error instanceof FoundationError && error.statusCode === 401) {
+                await repository.withConnection(userId, async (current, locked) => {
+                  if (
+                    current?.connection.status !== 'connected' ||
+                    !sameCredential(current.credential, snapshot.credential)
+                  )
+                    return
+                  await locked.setStatus('expired', null)
+                  await locked.audit('authorization_expired')
+                  result.expired++
+                })
+              } else result.failed++
+              continue
+            }
+          }
+          let identity: TwitchIdentity | null
+          try {
+            identity = await gateway.validate(tokens.accessToken)
+          } catch {
+            result.failed++
+            if (credential !== snapshot.credential)
+              await repository.withConnection(userId, async (current, locked) => {
+                if (
+                  current?.connection.status === 'connected' &&
+                  sameCredential(current.credential, snapshot.credential)
+                )
+                  await locked.saveCredential(credential)
+              })
+            continue
+          }
+          const valid = Boolean(
+            identity &&
+            identity.clientId === config.clientId &&
+            identity.userId === snapshot.connection.providerUserId &&
+            (credential.scopes ?? []).every((scope) => identity!.scopes.includes(scope))
+          )
+          await repository.withConnection(userId, async (current, locked) => {
+            if (
+              current?.connection.status !== 'connected' ||
+              !sameCredential(current.credential, snapshot.credential)
+            )
+              return
+            if (!valid) {
               await locked.setStatus('expired', null)
               await locked.audit('authorization_expired')
               result.expired++
@@ -381,7 +434,7 @@ export function createTwitchOAuthService(
             }
             await locked.saveCredential({
               ...credential,
-              expiresAt: new Date(time.getTime() + identity.expiresIn * 1000).toISOString(),
+              expiresAt: new Date(time.getTime() + identity!.expiresIn * 1000).toISOString(),
               validatedAt: time.toISOString()
             })
           })

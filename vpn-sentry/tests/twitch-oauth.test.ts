@@ -34,6 +34,8 @@ let invalidRefresh: boolean
 let refreshed: number
 let scopes: string[]
 let providerUserId: string
+let validationWait: (() => Promise<void>) | undefined
+let validationStarted: (() => void) | undefined
 let service: ReturnType<typeof createTwitchOAuthService>
 
 beforeEach(() => {
@@ -54,6 +56,8 @@ beforeEach(() => {
   refreshed = 0
   scopes = []
   providerUserId = 'twitch-1'
+  validationWait = undefined
+  validationStarted = undefined
   let lock: Promise<unknown> = Promise.resolve()
   const repository: FoundationRepository = {
     sessionActive: async () => true,
@@ -121,7 +125,7 @@ beforeEach(() => {
       return next
     },
     listWorkUsers: async () => (current ? [owner.userId] : []),
-    recordWorkAttempt: async () => {}
+    recordWorkAttempt: async () => true
   }
   service = createTwitchOAuthService(
     config,
@@ -133,6 +137,8 @@ beforeEach(() => {
         return { accessToken: 'private-access', refreshToken: 'private-refresh', expiresIn: 3600 }
       },
       validate: async () => {
+        validationStarted?.()
+        if (validationWait) await validationWait()
         if (failValidate) throw new FoundationError(503)
         return invalidToken
           ? null
@@ -291,6 +297,21 @@ test('concurrent workers refresh expiring token only once', async () => {
   ])
   expect(refreshed).toBe(1)
   expect(new Date(current!.credential!.expiresAt).getTime()).toBeGreaterThan(clock.getTime())
+})
+test('provider validation does not hold the connection lock', async () => {
+  await service.completeTwitchAuthorization(owner, await begin())
+  let signalStarted!: () => void
+  const started = new Promise<void>((resolve) => (signalStarted = resolve))
+  let releaseValidation!: () => void
+  validationWait = () => new Promise<void>((resolve) => (releaseValidation = resolve))
+  validationStarted = signalStarted
+
+  const validation = service.validateStoredConnections(clock)
+  await started
+  expect(await service.disconnectTwitch(owner)).toBe('revoked')
+  releaseValidation()
+  await validation
+  expect(current?.connection.status).toBe('revoked')
 })
 test('invalid refresh expires and retains encrypted access token for explicit revocation', async () => {
   await service.completeTwitchAuthorization(owner, await begin())

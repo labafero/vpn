@@ -56,7 +56,7 @@ export type FoundationRepository = {
     operation: (value: StoredConnection | null, locked: LockedConnection) => Promise<T>
   ) => Promise<T>
   listWorkUsers: () => Promise<string[]>
-  recordWorkAttempt: (userId: string) => Promise<void>
+  recordWorkAttempt: (userId: string) => Promise<boolean>
 }
 export type FoundationTransaction = LockedConnection
 
@@ -255,7 +255,14 @@ export function getFoundationRepository(): FoundationRepository {
     },
     async recordWorkAttempt(userId) {
       await requireDatabaseRole()
-      await sql`UPDATE private.provider_credentials k SET last_attempt_at=now() FROM public.provider_connections c WHERE k.connection_id=c.id AND c.user_id=${userId}`
+      const rows = await sql<{ claimed: boolean }[]>`
+        UPDATE private.provider_credentials k SET last_attempt_at=now()
+        FROM public.provider_connections c
+        WHERE k.connection_id=c.id AND c.user_id=${userId}
+          AND (k.last_attempt_at IS NULL OR k.last_attempt_at < now() - interval '10 minutes')
+        RETURNING true AS claimed
+      `
+      return rows.length > 0
     }
   }
   return repository
