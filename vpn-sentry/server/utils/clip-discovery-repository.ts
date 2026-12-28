@@ -1,4 +1,4 @@
-import type postgres from 'postgres'
+import type { Sql, TransactionSql } from 'postgres'
 import { FoundationError } from './api-error'
 import type { ClipAccess } from './clip-repository'
 import { getFoundationDatabase, type Credential } from './private-database'
@@ -30,8 +30,8 @@ export type ClipDiscoveryRepository = {
   ): Promise<{ current: boolean; discovered: number }>
 }
 
-export function createClipDiscoveryRepository(sql: postgres.Sql): ClipDiscoveryRepository {
-  async function authorized<T>(work: (tx: postgres.TransactionSql) => Promise<T>) {
+export function createClipDiscoveryRepository(sql: Sql): ClipDiscoveryRepository {
+  async function authorized<T>(work: (tx: TransactionSql) => Promise<T>) {
     const result = await sql`SELECT current_user AS role`
     if (result[0]?.role !== 'vpn_sentry') throw new FoundationError(503)
     return (await sql.begin(work)) as T

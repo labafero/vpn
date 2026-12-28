@@ -1,11 +1,11 @@
-import type postgres from 'postgres'
+import type { Sql, TransactionSql } from 'postgres'
 import { FoundationError } from './api-error'
 import { normalizeClipPhrase } from './clip-detection'
 import type { DefaultPhraseRepository } from './default-phrases'
 import type { ClipTriggerPhrase } from './clip-trigger-phrases'
 
-export function createDefaultPhraseRepository(sql: postgres.Sql): DefaultPhraseRepository {
-  async function write(work: (tx: postgres.TransactionSql) => Promise<ClipTriggerPhrase[]>) {
+export function createDefaultPhraseRepository(sql: Sql): DefaultPhraseRepository {
+  async function write(work: (tx: TransactionSql) => Promise<ClipTriggerPhrase[]>) {
     try {
       return await sql.begin(async (tx) => {
         await tx`SELECT pg_advisory_xact_lock(810081)`

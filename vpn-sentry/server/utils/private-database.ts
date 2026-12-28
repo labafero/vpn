@@ -1,4 +1,4 @@
-import postgres from 'postgres'
+import postgres, { PostgresError, type ISql, type TransactionSql } from 'postgres'
 import type { Me, TwitchConnection } from '@vpn/contracts'
 import type { EncryptedTokens } from './token-crypto'
 import { FoundationError } from './api-error'
@@ -118,8 +118,10 @@ export function getFoundationRepository(): FoundationRepository {
   if (!url) throw new FoundationError(503)
   database = postgres(url, {
     max: 5,
+    max_pipeline: 1,
     idle_timeout: 20,
     connect_timeout: 10,
+    query_timeout: 10,
     prepare: false,
     connection: { statement_timeout: 10000, lock_timeout: 5000 },
     onnotice: () => {}
@@ -131,7 +133,7 @@ export function getFoundationRepository(): FoundationRepository {
   }
 
   async function readConnection(
-    tx: postgres.Sql | postgres.TransactionSql,
+    tx: ISql,
     userId: string,
     lock = false
   ): Promise<StoredConnection | null> {
@@ -142,14 +144,10 @@ export function getFoundationRepository(): FoundationRepository {
     `
     return rows[0] ? mapRow(rows[0]) : null
   }
-  async function writeCredential(
-    tx: postgres.Sql | postgres.TransactionSql,
-    id: string,
-    value: Credential
-  ) {
+  async function writeCredential(tx: TransactionSql, id: string, value: Credential) {
     await tx`
       INSERT INTO private.provider_credentials(connection_id,ciphertext,iv,tag,key_version,expires_at,validated_at,retry_until,scopes)
-      VALUES (${id},${value.ciphertext},${value.iv},${value.tag},${value.keyVersion},${value.expiresAt},${value.validatedAt},${value.retryUntil},${tx.array(value.scopes ?? [])}::text[])
+      VALUES (${id},${value.ciphertext},${value.iv},${value.tag},${value.keyVersion},${value.expiresAt},${value.validatedAt},${value.retryUntil},${value.scopes ?? []}::text[])
       ON CONFLICT(connection_id) DO UPDATE SET ciphertext=excluded.ciphertext,iv=excluded.iv,tag=excluded.tag,key_version=excluded.key_version,expires_at=excluded.expires_at,validated_at=excluded.validated_at,retry_until=excluded.retry_until,scopes=excluded.scopes
     `
   }
@@ -174,7 +172,7 @@ export function getFoundationRepository(): FoundationRepository {
     },
     async createAuthorization(value) {
       await requireDatabaseRole()
-      await sql`INSERT INTO private.oauth_transactions(state_hash,user_id,browser_nonce_hash,consent_version,expires_at,connection_id,provider_user_id,required_scopes,credential_fingerprint) VALUES (${value.stateHash},${value.userId},${value.nonceHash},${value.consentVersion},${value.expiresAt},${value.connectionId ?? null},${value.providerUserId ?? null},${sql.array(value.requiredScopes ?? [])}::text[],${value.credentialFingerprint ?? null})`
+      await sql`INSERT INTO private.oauth_transactions(state_hash,user_id,browser_nonce_hash,consent_version,expires_at,connection_id,provider_user_id,required_scopes,credential_fingerprint) VALUES (${value.stateHash},${value.userId},${value.nonceHash},${value.consentVersion},${value.expiresAt},${value.connectionId ?? null},${value.providerUserId ?? null},${value.requiredScopes ?? []}::text[],${value.credentialFingerprint ?? null})`
     },
     async consumeAuthorization(stateHash, nonceHash, userId, now) {
       await requireDatabaseRole()
@@ -214,8 +212,7 @@ export function getFoundationRepository(): FoundationRepository {
         })
       } catch (error) {
         if (error instanceof FoundationError) throw error
-        if (error instanceof postgres.PostgresError && error.code === '23505')
-          throw new FoundationError(409)
+        if (error instanceof PostgresError && error.code === '23505') throw new FoundationError(409)
         throw new FoundationError(503)
       }
     },

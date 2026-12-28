@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type postgres from 'postgres'
+import type { Sql, TransactionSql } from 'postgres'
 import { FoundationError } from './api-error'
 import { getFoundationDatabase, type Credential } from './private-database'
 import type { ClipDetection, ClipProcessingJob, ClipProcessingRepository } from './clip-processing'
@@ -31,8 +31,8 @@ function accessRevision(access: ClipAccess, mode: 'manual' | 'scheduled') {
   return mode === 'manual' ? access.consentRevision! : access.scheduledRevision!
 }
 
-export function createClipProcessingRepository(sql: postgres.Sql): ClipProcessingRepository {
-  async function authorized<T>(owner: string, work: (tx: postgres.TransactionSql) => Promise<T>) {
+export function createClipProcessingRepository(sql: Sql): ClipProcessingRepository {
+  async function authorized<T>(owner: string, work: (tx: TransactionSql) => Promise<T>) {
     const role = await sql`SELECT current_user AS role`
     if (role[0]?.role !== 'vpn_sentry') throw new FoundationError(503)
     return (await sql.begin(async (tx) => {
@@ -41,10 +41,7 @@ export function createClipProcessingRepository(sql: postgres.Sql): ClipProcessin
     })) as T
   }
 
-  async function processingAuthorized<T>(
-    owner: string,
-    work: (tx: postgres.TransactionSql) => Promise<T>
-  ) {
+  async function processingAuthorized<T>(owner: string, work: (tx: TransactionSql) => Promise<T>) {
     const role = await sql`SELECT current_user AS role`
     if (role[0]?.role !== 'vpn_sentry') throw new FoundationError(503)
     return (await sql.begin(async (tx) => {
@@ -54,7 +51,7 @@ export function createClipProcessingRepository(sql: postgres.Sql): ClipProcessin
     })) as T
   }
 
-  async function readAccess(tx: postgres.TransactionSql, owner: string, channel: string) {
+  async function readAccess(tx: TransactionSql, owner: string, channel: string) {
     const rows =
       await tx`SELECT pc.id,pc.provider_user_id,pc.status,k.*,cc.revision AS consent_revision,cc.scheduled_revision,
       cc.manual_enabled,cc.consent_version,cc.consented_at,cc.revoked_at,cc.scheduled_enabled,cc.scheduled_consent_version,cc.scheduled_consented_at,cc.scheduled_revoked_at,cc.scheduled_history_enabled,cc.scheduled_history_consent_version,cc.scheduled_history_consented_at,cc.scheduled_history_revoked_at
@@ -101,7 +98,7 @@ export function createClipProcessingRepository(sql: postgres.Sql): ClipProcessin
     } satisfies ClipAccess
   }
 
-  async function cancel(tx: postgres.TransactionSql, id: string) {
+  async function cancel(tx: TransactionSql, id: string) {
     await tx`UPDATE private.clip_submissions
       SET state='cancelled_consent',finished_at=now(),processing_lease_until=NULL,retry_after=NULL,
           manual_retry_token=NULL,manual_retry_consent_revision=NULL,manual_retry_requested_at=NULL

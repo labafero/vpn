@@ -1,4 +1,4 @@
-import type postgres from 'postgres'
+import type { Sql, TransactionSql } from 'postgres'
 import { createHash } from 'node:crypto'
 import { FoundationError } from './api-error'
 import { getFoundationDatabase, type Credential } from './private-database'
@@ -118,9 +118,9 @@ export type ClipRepository = {
     approved: boolean
   ) => Promise<{ approvedAt: string | null }>
 }
-export function createClipRepository(sql: postgres.Sql): ClipRepository {
+export function createClipRepository(sql: Sql): ClipRepository {
   async function readLocalAccess(
-    tx: postgres.TransactionSql,
+    tx: TransactionSql,
     owner: string,
     channel: string,
     previous: ClipAccess,
@@ -138,7 +138,7 @@ export function createClipRepository(sql: postgres.Sql): ClipRepository {
   }
 
   async function readMatchingPhrases(
-    tx: postgres.TransactionSql,
+    tx: TransactionSql,
     channel: string,
     detections: ClipPhraseReference[]
   ) {
@@ -181,7 +181,7 @@ export function createClipRepository(sql: postgres.Sql): ClipRepository {
     }
   }
   async function read(
-    tx: postgres.Sql | postgres.TransactionSql,
+    tx: Sql | TransactionSql,
     owner: string,
     channel: string
   ): Promise<ClipAccess | null> {
@@ -228,7 +228,7 @@ export function createClipRepository(sql: postgres.Sql): ClipRepository {
       }
     }
   }
-  async function authorized<T>(owner: string, work: (tx: postgres.TransactionSql) => Promise<T>) {
+  async function authorized<T>(owner: string, work: (tx: TransactionSql) => Promise<T>) {
     const role = await sql`SELECT current_user AS role`
     if (role[0]?.role !== 'vpn_sentry') throw new FoundationError(503)
     return (await sql.begin(async (tx) => {

@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
-import type postgres from 'postgres'
+import type { Sql } from 'postgres'
 import { expect, test } from 'vitest'
 import { createOpenAiCredentialRepository } from '../server/utils/openai-credential-repository'
 
@@ -41,7 +41,7 @@ test('stores each user key encrypted, owner-scoped, replaceable, and removable',
           db.transaction((tx) => work(adapter(tx)))
       })
     }
-    const repository = createOpenAiCredentialRepository(adapter(db) as unknown as postgres.Sql, {
+    const repository = createOpenAiCredentialRepository(adapter(db) as unknown as Sql, {
       encryptionKey,
       keyVersion: 'v1'
     })

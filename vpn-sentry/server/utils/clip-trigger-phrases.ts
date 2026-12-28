@@ -1,5 +1,5 @@
 import { parsePhraseCreate, parsePhraseUpdate, type PhraseUpdate } from './phrase-validation'
-import type postgres from 'postgres'
+import type { Sql, TransactionSql } from 'postgres'
 import { FoundationError } from './api-error'
 import { getFoundationDatabase } from './private-database'
 import { normalizeClipPhrase } from './clip-detection'
@@ -22,8 +22,8 @@ export type ClipTriggerPhraseRepository = {
   deactivate(owner: string, channel: string, phraseId: string): Promise<void>
 }
 
-export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTriggerPhraseRepository {
-  async function authorized<T>(owner: string, work: (tx: postgres.TransactionSql) => Promise<T>) {
+export function createClipTriggerPhraseRepository(sql: Sql): ClipTriggerPhraseRepository {
+  async function authorized<T>(owner: string, work: (tx: TransactionSql) => Promise<T>) {
     const role = await sql`SELECT current_user AS role`
     if (role[0]?.role !== 'vpn_sentry') throw new FoundationError(503)
     return (await sql.begin(async (tx) => {
@@ -32,11 +32,11 @@ export function createClipTriggerPhraseRepository(sql: postgres.Sql): ClipTrigge
       return work(tx)
     })) as T
   }
-  async function requireOwner(tx: postgres.TransactionSql, owner: string, channel: string) {
+  async function requireOwner(tx: TransactionSql, owner: string, channel: string) {
     const rows = await tx`SELECT 1 FROM public.channels WHERE id=${channel} AND owner_id=${owner}`
     if (!rows[0]) throw new FoundationError(403)
   }
-  async function wakeWaiting(tx: postgres.TransactionSql, channel: string) {
+  async function wakeWaiting(tx: TransactionSql, channel: string) {
     await tx`UPDATE private.clip_submissions SET state='waiting_capacity',finished_at=NULL
       WHERE channel_id=${channel} AND state='needs_trigger_phrases'
       AND EXISTS (SELECT FROM private.clip_trigger_phrases WHERE channel_id=${channel} AND enabled)
