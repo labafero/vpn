@@ -1,19 +1,27 @@
-# PRD — VPN: rede de monitoramento e inteligência para roleplay
+# PRD — VPN: plataforma de produção para roleplay
 
 ## Próxima versão
 
-O portal jornalístico ocupa a home. Monitor e News compartilham sessão. Uma fonte autoriza a contribuição, a redação apura e um editor decide o que publicar. A [ADR 0005](docs/adr/0005-aplicacao-unificada.md) prevalece sobre a divisão atual descrita abaixo.
+A VPN se apresenta como VPN TV: uma produtora e emissora independente de roleplay. A plataforma reúne capacidades de News, Monitor e Sentry para apoiar sua programação; News e Monitor compartilham a aplicação e a sessão. A [ADR 0005](docs/adr/0005-aplicacao-unificada.md) define a aplicação unificada; a [ADR 0006](docs/adr/0006-marca-tv-e-plataforma-modular.md) registra a relação entre a programação e as capacidades técnicas.
 
 ## Visão geral
 
-VPN significa **Virtual Private Network**. Neste produto, a VPN é uma rede
-privada de monitoramento de transmissões de roleplay, não uma solução de túnel
-de rede ou acesso remoto.
+VPN significa **Video Productions News**. A VPN é uma iniciativa independente
+de produção e distribuição de conteúdo de roleplay. Seu formato de TV reúne
+jornalismo, entrevistas, reportagens investigativas, cortes, produções
+audiovisuais, entretenimento e eventos. O jornalismo investigativo é uma
+vocação fundadora e integra a programação junto às demais formas de produção.
 
-O produto conecta streamers, redação e comunidades de roleplay em torno de
-transmissões autorizadas. A central privada acompanha lives da Twitch, detecta
-sinais de interesse e distribui alertas controlados. Eventos e evidências
-alimentam fluxos editoriais com revisão humana.
+A plataforma tecnológica existe para apoiar a programação e a jornada de quem
+produz RP. Ela reúne capacidades de News, Monitor e Sentry. News apoia a
+publicação e a redação; Monitor acompanha transmissões autorizadas, detecta
+sinais de interesse e distribui alertas controlados; Sentry integra provedores
+e processa tarefas privadas. Eventos e evidências podem apoiar produções e
+fluxos editoriais, sempre com revisão humana.
+
+O portal da VPN TV apresenta e organiza a programação. Pode incluir mídia
+hospedada em plataformas externas, sem exigir infraestrutura própria para
+hospedar ou retransmitir sinal audiovisual.
 
 ## Arquitetura do monorepo
 
@@ -21,22 +29,26 @@ Este documento mantém a visão geral do ecossistema. Requisitos específicos fi
 nos [PRDs de News, Monitor e Sentry](docs/product/README.md); decisões
 transversais aceitas ficam em [ADRs](docs/adr/).
 
-O produto é organizado em projetos independentes que compartilham contratos e
-tipos:
+O monorepo contém aplicações de deploy e pacotes compartilhados. O Site reúne
+as superfícies públicas e autenticadas em módulos Nuxt; o Sentry mantém o
+backend privado. Os projetos compartilham contratos e tipos:
 
-| Projeto              | Responsabilidade                                                       | Superfície                         |
-| -------------------- | ---------------------------------------------------------------------- | ---------------------------------- |
-| `vpn-site`           | Portal institucional e entrada de autenticação central                 | Pública                            |
-| `vpn-news`           | Portal público, redação editorial e overlays                           | Pública e editorial                |
-| `vpn-monitor`        | Sessões monitoradas, convites, eventos e alertas                       | Privada                            |
-| `vpn-sentry`         | Backend privado, integrações com provedores e workers de processamento | Privada, API e execução assíncrona |
-| `packages/contracts` | Contratos REST/OpenAPI compartilhados entre aplicações                 | Compartilhada                      |
-| `packages/database`  | Tipos gerados para o banco de dados                                    | Compartilhada                      |
+| Projeto/módulo        | Responsabilidade                                                         | Superfície                            |
+| --------------------- | ------------------------------------------------------------------------ | ------------------------------------- |
+| `vpn-site`            | Portal público da VPN TV, autenticação central e aplicação web unificada | Pública e autenticada                |
+| News                  | Matérias, programas, episódios, redação e overlays                        | Pública e editorial, em layer do Site |
+| Monitor               | Sessões monitoradas, convites, eventos e alertas                          | Privada, em layer do Site            |
+| `vpn-sentry`          | Backend privado, integrações com provedores e workers                     | Privada, API e execução assíncrona   |
+| `packages/contracts`  | Contratos REST/OpenAPI compartilhados                                     | Compartilhada                        |
+| `packages/database`   | Tipos gerados para o banco de dados                                       | Compartilhada                        |
 
 As migrações, políticas e configuração do Supabase permanecem em `supabase/`
-na raiz. O `vpn-news` mantém o fluxo editorial já existente; o `vpn-monitor`
-é a nova central privada; e o `vpn-sentry` concentra operações que não devem
+na raiz. Na aplicação unificada, News e Monitor são capacidades organizadas em
+Nuxt Layers. O portal do Site apresenta a programação da VPN TV e usa as
+capacidades editoriais de News; `vpn-sentry` concentra operações que não devem
 ser executadas diretamente no navegador, como OAuth, integrações e workers.
+`vpn-news` e `vpn-monitor` são nomes técnicos das capacidades News e Monitor
+em contratos e documentação do repositório.
 
 As superfícies devem depender de `packages/contracts` para formatos de API,
 erros, eventos e estados compartilhados. Tipos de banco gerados não devem ser
@@ -44,13 +56,15 @@ editados manualmente.
 
 ## Problema
 
-Lives de roleplay contêm acontecimentos relevantes, mas estão dispersas entre
-canais e comunidades. A redação precisa de uma visão central de transmissões
-autorizadas e de alertas estruturados para identificar momentos que podem
-exigir atenção ou virar matéria.
+A produção de conteúdo de roleplay acontece em vários formatos e plataformas.
+A VPN reúne esses formatos numa programação pública e oferece ferramentas para
+apoiar a criação, o jornalismo independente e o monitoramento autorizado.
 
 ## Objetivos
 
+- Apresentar a programação e as produções da VPN TV em um portal público.
+- Apoiar jornalismo, entretenimento e diferentes vocações de produção no RP
+  dentro de uma programação independente.
 - Centralizar o monitoramento privado de lives autorizadas.
 - Permitir que cada streamer controle quem pode acompanhar sua transmissão.
 - Detectar sinais de possível risco usando áudio e vídeo.
@@ -63,12 +77,16 @@ exigir atenção ou virar matéria.
 
 - Substituir Twitch, Kick ou YouTube como plataforma de transmissão.
 - Receber ou retransmitir o sinal de vídeo como um servidor de streaming próprio.
-- Controlar OBS ou operar a produção audiovisual do streamer.
+- Hospedar ou retransmitir uma infraestrutura própria de streaming ao vivo.
 - Publicar automaticamente matérias sem revisão.
 - Enviar alertas para autoridades reais fora do contexto de roleplay.
 - Interpretar a barra de vida com precisão garantida.
-- Operar por plugin ou executável local.
 - Enviar notificações dentro do jogo.
+- Tratar a programação da VPN TV como módulo técnico independente do portal
+  público e das capacidades editoriais.
+- Presumir que a distribuição white-label implica uma operação multi-tenant
+  compartilhando dados entre organizações. O modelo atual segue instalações
+  isoladas; eventual SaaS multi-tenant exige decisão própria.
 
 ## Públicos
 
@@ -189,14 +207,16 @@ Eventos e evidências apoiam fluxos editoriais, como:
 - clips temáticos;
 - compilados por cidade ou servidor;
 - entrevistas e documentários;
-- boletins e programas gravados;
-- programação ao vivo em formato jornalístico 24/7.
+- boletins, programas gravados e episódios;
+- programação ao vivo em formato jornalístico ou de entretenimento, quando
+  houver produção e operação definidas.
 
 A IA sugere eventos, evidências e rascunhos. A publicação final sempre exige
 revisão editorial humana.
 
-O `vpn-news` apresenta matérias com texto, imagem e vídeo, incluindo páginas
-dedicadas por cidade/servidor. O `vpn-monitor` é a superfície privada de
+News apresenta matérias, programas, episódios e produções com texto, imagem e
+vídeo, incluindo páginas dedicadas por cidade/servidor. A VPN TV é a identidade
+pública que organiza essa programação. Monitor é a superfície privada de
 monitoramento, integrada ao backend e aos workers de `vpn-sentry` por meio dos
 contratos compartilhados.
 
@@ -240,8 +260,10 @@ contratos compartilhados.
 - O alerta contém evidência e confiança quando disponíveis.
 - O usuário consegue reconhecer e resolver um alerta.
 - Nenhum token ou conteúdo privado aparece em logs ou superfícies públicas.
-- O fluxo de matérias, imagens, vídeos e páginas por cidade continua
-  funcionando.
+- O portal da VPN TV apresenta conteúdos publicados sem expor rascunhos,
+  evidências privadas ou credenciais.
+- O fluxo editorial de matérias, imagens, vídeos e páginas por cidade continua
+  funcionando dentro da programação pública.
 - Os consumidores usam os contratos compartilhados sem divergência de payload.
 
 ## Garantia de distribuição como fork

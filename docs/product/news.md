@@ -6,9 +6,23 @@ News passa a designar somente o painel /news. A leitura pública fica no portal 
 
 ## Resumo
 
-O News publica conteúdo de roleplay para leitores e oferece à redação ferramentas
-para preparar matérias, valores e configurações editoriais. A publicação é
-revisada por uma pessoa; o app também fornece overlays autocontidos para OBS.
+News é a capacidade editorial da plataforma VPN. Ela publica conteúdo de
+roleplay para leitores e oferece à equipe ferramentas para preparar matérias,
+programas, episódios, valores e configurações editoriais. A publicação é
+revisada por uma pessoa; a capacidade também fornece overlays autocontidos para
+OBS.
+
+A VPN é apresentada ao público como VPN TV, produtora e emissora independente
+de RP. Sua programação reúne jornalismo, entrevistas, cortes, entretenimento,
+programas, episódios e outras produções.
+News fornece as capacidades editoriais para publicar e organizar esse conteúdo
+no portal do Site. Jornalismo investigativo, vocação fundadora da VPN, integra
+a programação junto aos demais formatos. A VPN TV é a experiência pública do
+portal; News continua sendo a capacidade editorial que a sustenta.
+
+O catálogo e as páginas podem apresentar vídeos hospedados em plataformas
+externas. Hospedagem ou retransmissão própria de sinal ao vivo não faz parte do
+escopo atual.
 
 ## Usuários e necessidades
 
@@ -19,7 +33,10 @@ revisada por uma pessoa; o app também fornece overlays autocontidos para OBS.
 
 ## Escopo
 
-- Portal público com índice de notícias, destaques e páginas por cidade.
+- Portal público da VPN TV com programação editorial, destaques e páginas por
+  cidade.
+- Conteúdo de jornalismo, programas, episódios, produções e eventos publicado
+  pela equipe editorial.
 - Redação autenticada para listar, criar e editar posts, administrar cidades,
   valores e configurações de transmissão.
 - Ferramentas editoriais de valores de mercado com histórico por série e
@@ -51,6 +68,9 @@ revisada por uma pessoa; o app também fornece overlays autocontidos para OBS.
 
 - Monitorar transmissões, executar OAuth de provedores ou processar mídia.
 - Publicar conteúdo gerado por IA sem revisão editorial.
+- Hospedar ou retransmitir sinal audiovisual ao vivo.
+- Criar um app técnico separado para a VPN TV; o portal público e as
+  capacidades editoriais atendem à programação.
 - Expor dados privados de sessões, clips ou evidências no portal público.
 
 ## Integrações e limites
