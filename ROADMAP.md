@@ -10,13 +10,24 @@ requisitos e decisões vigentes.
 
 ## Fases
 
+A VPN (**Video Productions News**) é uma produtora e emissora independente de
+roleplay, apresentada ao público como VPN TV. News, Monitor e Sentry são
+capacidades técnicas que apoiam produção, publicação e operação. O Site é o
+portal público da emissora. A aplicação unificada segue o plano técnico em curso.
+
 ### Fase 0 — fundação
 
 - Atualizar o modelo de produto e dados.
 - Definir autenticação, papéis, consentimento e retenção.
 - Validar a integração OAuth Twitch.
 - Consolidar contratos REST/OpenAPI em `packages/contracts`.
-- Definir as fronteiras entre `vpn-monitor`, `vpn-sentry` e `vpn-news`.
+- Definir as fronteiras entre News, Monitor e Sentry dentro da aplicação
+  unificada.
+- Modelar a programação pública para acomodar matérias, programas, episódios,
+  produções e eventos nas capacidades editoriais existentes.
+- Evoluir a plataforma para distribuição SaaS white-label. A etapa atual
+  mantém instalações isoladas por operação; uma arquitetura multi-tenant fica
+  sujeita a decisão própria de produto, dados e isolamento.
 
 ### Fase 1 — monitoramento privado
 
@@ -42,6 +53,10 @@ requisitos e decisões vigentes.
 
 ### Fase 4 — rede e editorial
 
+- Apresentar no portal público a programação da VPN TV, com matérias,
+  programas, episódios, produções e páginas por cidade.
+- Apoiar jornalismo investigativo, entrevistas, entretenimento e outras
+  produções da VPN por meio da programação pública e das ferramentas editoriais.
 - Listas de transmissão persistentes.
 - Bot para Discords externos.
 - Vínculo entre eventos, evidências e matérias do `vpn-news`.
@@ -49,7 +64,12 @@ requisitos e decisões vigentes.
 - Plugin Windows para OBS: vincular conta VPN, adicionar cenas predefinidas dos
   overlays do Monitor e da News e detectar gatilhos a partir das fontes de áudio
   selecionadas no OBS.
-- Integração futura com FiveM e programação 24/7.
+- Premiação da VPN TV com indicados, votação pública e categorias da equipe,
+  depois de definir elegibilidade, moderação, privacidade e regras contra
+  manipulação de votos.
+- Integração futura com FiveM e programação ao vivo recorrente. Operação 24/7
+  depende de capacidade editorial e de distribuição próprias; não é requisito
+  para lançar o portal da VPN TV.
 
 ### Próximos passos — integração OBS
 

@@ -1,17 +1,17 @@
 # Fundação da VPN
 
-Referência técnica corrente para identidade, acesso, consentimento e retenção. Decisões transversais: [ADR-0001](../adr/0001-product-surfaces.md), [ADR-0002](../adr/0002-identidade-consentimento-e-dados-privados.md), [ADR-0003](../adr/0003-deteccao-de-clips.md) e [ADR-0004](../adr/0004-plugin-obs-e-captura-local.md). VPN identifica a rede privada de monitoramento de roleplay; não um túnel de rede.
+Referência técnica corrente para identidade, acesso, consentimento e retenção. Decisões transversais: [ADR-0001](../adr/0001-product-surfaces.md), [ADR-0002](../adr/0002-identidade-consentimento-e-dados-privados.md), [ADR-0003](../adr/0003-deteccao-de-clips.md), [ADR-0004](../adr/0004-plugin-obs-e-captura-local.md), [ADR-0005](../adr/0005-aplicacao-unificada.md) e [ADR-0006](../adr/0006-marca-tv-e-plataforma-modular.md). VPN significa Video Productions News; a VPN TV é a marca pública da programação.
 
 ## Fronteiras
 
-| Superfície         | Responsabilidade                                                                               | Limite                                                     |
-| ------------------ | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| vpn-news           | Matérias, redação, cidades e overlays                                                          | Não publica transmissões ou credenciais privadas           |
-| vpn-monitor        | Experiência autenticada para consentimento, conexão Twitch, sessões, clips e revisão de sinais | Browser consome proxy de mesma origem, nunca banco privado |
-| vpn-sentry         | Autorização, OAuth, persistência privada e workers                                             | Confere identidade e dono em cada operação                 |
-| vpn-site           | Site institucional e autenticação central                                                      | Sem acesso direto a dados privados                         |
-| packages/contracts | OpenAPI e tipos gerados de API                                                                 | Fonte de formatos compartilhados                           |
-| packages/database  | Tipos Supabase gerados                                                                         | Não editar manualmente                                     |
+| Superfície              | Responsabilidade                                                                               | Limite                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| News (layer do Site)    | Matérias, programas, redação, cidades e overlays                                               | Publica conteúdo revisado; não expõe fontes privadas           |
+| Monitor (layer do Site) | Experiência autenticada para consentimento, conexão Twitch, sessões, clips e revisão de sinais | Browser usa proxy de mesma origem, nunca o banco privado       |
+| vpn-sentry              | Autorização, OAuth, persistência privada e workers                                             | Confere identidade e dono em cada operação                    |
+| vpn-site                | Portal público da emissora VPN TV e autenticação central                                       | Sem acesso direto a dados privados                            |
+| packages/contracts      | OpenAPI e tipos gerados de API                                                                 | Fonte de formatos compartilhados                              |
+| packages/database       | Tipos Supabase gerados                                                                         | Não editar manualmente                                        |
 
 Twitch é uma vinculação a uma conta VPN autenticada por Supabase, não um método alternativo de login. Conectar não habilita coleta: `monitoring_enabled` permanece falso até consentimento separado.
 

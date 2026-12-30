@@ -1,13 +1,14 @@
 # Documentação de produto
 
-Este diretório contém requisitos duráveis por superfície. O [PRD geral](../../PRD.md)
-define a visão e as fronteiras do ecossistema; os documentos abaixo definem o
-resultado esperado de cada subapp.
+Este diretório contém requisitos duráveis por capacidade. O [PRD geral](../../PRD.md)
+define a visão da VPN como plataforma e a VPN TV como sua programação pública;
+os documentos abaixo definem News, Monitor e Sentry. VPN TV é uma marca e
+superfície pública servida pelo Site, não um módulo técnico separado.
 
 Consulte o [roadmap de fases](../../ROADMAP.md) para a sequência de evolução do
 produto.
 
-- [News](news.md): portal público, redação e overlays.
+- [News](news.md): conteúdo editorial, programas, episódios, redação e overlays.
 - [Monitor](monitor.md): experiência privada do streamer e revisão de sinais.
 - [Sentry](sentry.md): API privada, integrações e processamento assíncrono.
 
